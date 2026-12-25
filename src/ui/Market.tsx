@@ -1,0 +1,147 @@
+import type { Snapshot, Product } from "../market/model";
+import Radar from "./Radar";
+import { useState } from "react";
+import { dayIST, distance, sunset, type Point } from "../market/rules";
+import { number, field, type Actions } from "./fields";
+export default function Market({
+  data,
+  frm,
+  pos,
+  location,
+  t,
+  price,
+}: { data: Snapshot } & Pick<Actions, "frm"> & {
+    pos?: Point;
+    location: () => void;
+    t: (s: string) => string;
+    price: (p: Product) => number;
+  }) {
+  const [search, query] = useState(""),
+    [filter, setFilter] = useState("All");
+  return (
+    <>
+      <div className="controls">
+        <label>
+          {t("Search")}
+          <input
+            type="search"
+            placeholder="Product, vendor or category"
+            value={search}
+            onChange={(e) => query(e.target.value)}
+          />
+        </label>
+        <label>
+          Show
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            {["All", "cart", "shop", "Sunset Deals"].map((f) => (
+              <option key={f}>{f}</option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => location()}>Find nearby vendors</button>
+      </div>
+      <Radar data={data} />
+      <div className="grid">
+        {data.vendors
+          .filter(
+            (v) =>
+              filter === "All" ||
+              filter === "Sunset Deals" ||
+              v.kind === filter,
+          )
+          .sort((a, b) =>
+            pos && a.lat != null && b.lat != null
+              ? distance(pos, { lat: a.lat, lng: a.lng! }) -
+                distance(pos, { lat: b.lat, lng: b.lng! })
+              : 0,
+          )
+          .map((v) => {
+            const goods = data.products.filter(
+              (p) =>
+                p.vendor === v.id &&
+                [p.name, v.name, v.category, v.area]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(search.toLowerCase()) &&
+                (filter !== "Sunset Deals" || price(p) < p.price),
+            );
+            if (!goods.length) return null;
+            return (
+              <section className="panel" key={v.id} data-stall={v.kind}>
+                <p className="market-label">
+                  {v.kind} · {v.category}
+                </p>
+                <h2>{v.name}</h2>
+                <p>
+                  {v.area} ·{" "}
+                  {v.rating
+                    ? Number(v.rating).toFixed(1) + " ★"
+                    : "Awaiting ratings"}
+                </p>
+                <p className="quiet">
+                  {v.ping && data.now - Number(v.ping) > 120000
+                    ? "Stale location"
+                    : "Last shared"}{" "}
+                  ·{" "}
+                  {v.ping
+                    ? new Date(Number(v.ping)).toLocaleTimeString()
+                    : "unknown"}{" "}
+                  {pos &&
+                    v.lat != null &&
+                    " · " +
+                      Math.round(distance(pos, { lat: v.lat, lng: v.lng! })) +
+                      " m straight-line"}
+                </p>
+                {goods.map((p) => (
+                  <article key={p.id}>
+                    {p.picture && (
+                      <img className="picture" src={p.picture} alt={p.name} />
+                    )}
+                    <h3>{p.name}</h3>
+                    <p>
+                      <b className="price">₹{price(p)}</b> / {p.unit}{" "}
+                      {price(p) < p.price && <del>₹{p.price}</del>}
+                    </p>
+                    <p>
+                      {p.stock} available · Fresh until{" "}
+                      {String(p.fresh_until).slice(0, 10)}
+                    </p>
+                    {p.stock > 0 &&
+                      p.fresh_until >= dayIST(data.now) &&
+                      frm(
+                        "hold",
+                        "Reserve for 15 minutes",
+                        [number("qty", "Quantity")],
+                        { id: p.id },
+                      )}
+                  </article>
+                ))}
+                <details>
+                  <summary>{t("Request visit")}</summary>
+                  {frm(
+                    "request",
+                    "Request visit",
+                    [
+                      field("meeting", "Public meeting point"),
+                      number("metres", "Additional metres", 100),
+                      number("minutes", "Additional minutes", 2),
+                    ],
+                    { vendor: v.id },
+                  )}
+                  <small>
+                    Incentive in ₹ = {data.settings.base} +{" "}
+                    {data.settings.per_km}/km + {data.settings.per_min}/min.
+                    Paid separately at pickup.
+                  </small>
+                </details>
+              </section>
+            );
+          })}
+      </div>
+      {!data.products.length && <p>No available stock from online vendors.</p>}
+      {filter === "Sunset Deals" && !sunset(data.now) && (
+        <p>Deals open 19:30–21:30 IST.</p>
+      )}
+    </>
+  );
+}

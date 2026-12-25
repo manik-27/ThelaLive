@@ -1,0 +1,276 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  background: #f8f5ec;
+  color: #20382c;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+  background: inherit;
+  color: inherit;
+  font: inherit;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+summary,
+a,
+select {
+  cursor: pointer;
+}
+button,
+a.link {
+  background: #25583d;
+  color: white;
+  border: 0;
+  border-radius: 4px;
+  padding: 0.65rem 1rem;
+  font-weight: 650;
+  min-height: 44px;
+}
+button:hover,
+a.link:hover {
+  background: #153d29;
+}
+button:disabled {
+  opacity: 0.65;
+}
+a {
+  color: #25583d;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+select:focus-visible {
+  outline: 3px solid #bd6336;
+  outline-offset: 2px;
+}
+header {
+  border-bottom: 2px solid #264d37;
+  padding: 1rem max(5vw, 1rem);
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  background: #fffdf6;
+}
+header strong {
+  font:
+    bold 1.9rem Georgia,
+    serif;
+  letter-spacing: -0.06em;
+}
+header small {
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: #87401e;
+}
+main {
+  margin: auto;
+  max-width: 1200px;
+  padding: 1.6rem clamp(1rem, 4vw, 3rem) 5rem;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 0.75rem;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+}
+h1 {
+  font-size: clamp(2.35rem, 6vw, 4rem);
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+h2 {
+  font-size: 1.6rem;
+}
+h3 {
+  font-size: 1.1rem;
+}
+nav,
+.controls,
+.row,
+form {
+  display: flex;
+  align-items: end;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+nav {
+  margin: 1rem 0 2rem;
+  border-bottom: 1px solid #a8b5a6;
+  gap: 0;
+}
+nav button {
+  background: transparent;
+  color: #354c3c;
+  border-radius: 0;
+}
+nav button:hover,
+nav .active {
+  background: #e1e7d8;
+  color: #183624;
+  box-shadow: inset 0 -3px #316545;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.panel,
+article,
+details {
+  background: #fffdf7;
+  border: 1px solid #c7ccbb;
+  padding: 1.1rem;
+  margin: 0.8rem 0;
+}
+.panel > article {
+  border-width: 1px 0 0;
+}
+summary {
+  font-weight: 700;
+  min-height: 44px;
+  align-content: center;
+}
+label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: grid;
+  gap: 0.2rem;
+  max-width: 100%;
+}
+input,
+select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid #97a694;
+  border-radius: 3px;
+  background: #fff;
+  padding: 0.45rem 0.6rem;
+}
+form {
+  margin: 0.7rem 0;
+}
+form label {
+  flex: 1 1 120px;
+}
+input {
+  width: 100%;
+}
+.notice {
+  background: #fff1cf;
+  border-left: 4px solid #956624;
+  padding: 0.8rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.market-label {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #75512f;
+}
+.price {
+  font:
+    bold 1.7rem Georgia,
+    serif;
+}
+.map {
+  height: 280px;
+  position: relative;
+}
+.map canvas {
+  position: absolute;
+}
+.picture {
+  max-width: 100%;
+  max-height: 165px;
+  object-fit: contain;
+}
+.quiet {
+  color: #516355;
+  font-size: 0.9rem;
+}
+.switch {
+  margin-left: auto;
+}
+.row > * {
+  flex: 0 1 auto;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+footer {
+  margin: 2rem 0;
+  font-size: 0.9rem;
+}
+details > p {
+  margin-top: 0.7rem;
+}
+@media (max-width: 550px) {
+  header {
+    gap: 0.6rem;
+  }
+  nav button {
+    padding: 0.55rem 0.7rem;
+  }
+  main {
+    padding-top: 1rem;
+  }
+  .switch {
+    margin-left: 0;
+  }
+  .grid {
+    display: block;
+  }
+}
+.panel[data-stall] {
+  border-top: 7px solid #39734f;
+}
+.panel[data-stall="shop"] {
+  border-top-color: #b66a3a;
+}
+nav {
+  position: relative;
+}
+.link {
+  display: inline-block;
+  text-decoration: none;
+}
+.status:empty {
+  display: none;
+}
+button:disabled {
+  cursor: wait;
+}
+.notice {
+  border-radius: 0 4px 4px 0;
+}
+.map .maplibregl-ctrl-attrib a {
+  color: #17482c;
+}
+.panel > h2 {
+  margin-bottom: 0.35rem;
+}
+p + button {
+  margin-top: 0.35rem;
+}

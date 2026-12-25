@@ -1,0 +1,17 @@
+import { defineConfig } from "@playwright/test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+process.env.THELA_TEST_PASSWORD ??= crypto.randomUUID();
+export default defineConfig({
+  testDir: "./tests/browser",
+  workers: 1,
+  timeout: 60000,
+  use: { baseURL: "http://127.0.0.1:3198", channel: "chrome" },
+  webServer: {
+    command:
+      "npx tsx tests/start-review.ts && npm start -- --hostname 127.0.0.1 --port 3198",
+    url: "http://127.0.0.1:3198",
+    env: { THELA_DATA_DIR: mkdtempSync(path.join(tmpdir(), "thela-e2e-")) },
+  },
+});

@@ -1,0 +1,91 @@
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import type { PGlite, Transaction } from "@electric-sql/pglite";
+import { z } from "zod";
+import { digest, requireThat } from "../market/service";
+import type { Actor, Fields } from "../market/model";
+const derive = (password: string, salt: string) =>
+  new Promise<Buffer>((resolve, reject) =>
+    scrypt(
+      password,
+      salt,
+      64,
+      { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
+      (e, key) => (e ? reject(e) : resolve(key)),
+    ),
+  );
+export async function limit(
+  db: PGlite,
+  key: string,
+  max: number,
+  window: number,
+) {
+  const t = Date.now();
+  const hits = await db.transaction(async (tx) => {
+    await tx.query("delete from limits where until_ms<=$1", [t]);
+    return (
+      await tx.query<{ hits: number }>(
+        "insert into limits values($1,1,$2) on conflict(key) do update set hits=limits.hits+1 returning hits",
+        [key, t + window],
+      )
+    ).rows[0].hits;
+  });
+  requireThat(hits <= max, "Too many attempts. Try again later.");
+}
+export async function authenticate(db: PGlite, action: string, f: Fields) {
+  const email = z.email().max(254).parse(f.email).toLowerCase(),
+    password = z.string().min(12).max(128).parse(f.password);
+  await limit(db, "auth-global", 100, 600000);
+  await limit(db, "auth:" + (await digest(email)), 12, 600000);
+  const stored = (
+    await db.query<{ id: string; password: string; disabled: boolean }>(
+      "select id,password,disabled from users where email=$1",
+      [email],
+    )
+  ).rows[0];
+  const salt =
+    action === "login" && stored
+      ? stored.password.split(":")[0]
+      : randomBytes(16).toString("hex");
+  const key = await derive(password, salt);
+  return db.transaction(async (tx) => {
+    let id;
+    if (action === "register") {
+      const role = z.enum(["customer", "vendor"]).parse(f.role);
+      const name = z.string().trim().min(1).max(100).parse(f.name);
+      id = crypto.randomUUID();
+      const res = await tx.query(
+        "insert into users(id,name,email,password,role) values($1,$2,$3,$4,$5) on conflict do nothing",
+        [id, name, email, salt + ":" + key.toString("hex"), role],
+      );
+      requireThat(res.affectedRows, "Account unavailable");
+    } else {
+      requireThat(
+        stored &&
+          !stored.disabled &&
+          timingSafeEqual(
+            key,
+            Buffer.from(stored.password.split(":")[1], "hex"),
+          ),
+        "Sign-in failed",
+      );
+      id = stored.id;
+    }
+    const token = randomBytes(32).toString("hex");
+    await tx.query("delete from sessions where expires<=$1", [Date.now()]);
+    await tx.query("insert into sessions values($1,$2,$3)", [
+      await digest(token),
+      id,
+      Date.now() + 8 * 3600000,
+    ]);
+    return token;
+  });
+}
+export async function actor(tx: Transaction, token: string) {
+  const u = (
+    await tx.query<Actor>(
+      "select u.id,u.name,u.role,u.address from users u join sessions s on s.owner=u.id where s.token=$1 and s.expires>$2 and not u.disabled",
+      [await digest(token), Date.now()],
+    )
+  ).rows[0];
+  return u;
+}
