@@ -17,11 +17,11 @@ npm run dev -- --hostname 127.0.0.1
 
 Open [the local marketplace](http://127.0.0.1:3000) to create a customer or vendor account. For live administration, create a separate customer account, stop the server, run `npm run admin -- your-account@example.org`, restart and sign in again. Use the same data directory for both processes. The local operator can grant this role. Public registration offers customer and vendor roles.
 
-## Administrator security
+## Account security
 
-Sign in and choose **Profile → Administrator security**. Enter the current password and confirm each new value. Leave both fields for an unchanged value empty. Select **Update credentials** or, with all new values empty, **Generate recovery codes only**. Either action signs out every device and replaces previous recovery codes. Store the four codes privately before leaving the screen. Update your password manager separately.
+Sign in and choose **Profile → Account security**. Enter the current password and confirm each new value. Leave both fields for an unchanged value empty. Select **Update credentials** or, with all new values empty, **Generate recovery codes only**. Either action signs out every device and replaces previous recovery codes. Store the four codes privately before leaving the screen. Update your password manager separately.
 
-To reset a forgotten administrator password, choose **Recover administrator account** on the sign-in screen. Enter the current sign-in email, one unused recovery code and the new password twice. A successful reset invalidates the full set and signs out all devices. Sign back in and generate a new set. Codes expire after 365 days. Email serves as a sign-in identifier. Recovery requires advance enrollment and possession of a code.
+To reset a forgotten password, choose **Recover account** on the sign-in screen. Enter the current sign-in email, one unused recovery code and the new password twice. A successful reset invalidates the full set and signs out all devices. Sign back in and generate a new set. Codes expire after 365 days. Email serves as a sign-in identifier. Recovery requires advance enrollment and possession of a code.
 
 ## Explore without registration
 

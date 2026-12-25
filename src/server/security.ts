@@ -27,7 +27,7 @@ export async function secureAccount(
   f: Fields,
 ) {
   const me = await db.transaction((tx) => actor(tx, token));
-  requireThat(me?.role === "admin", "Administrator sign-in required");
+  requireThat(me, "Sign-in required");
   await limit(db, "security:" + me.id, 8, 600000);
   const current = password.parse(f.current);
   const newEmail =
@@ -43,7 +43,7 @@ export async function secureAccount(
     return await db.transaction(async (tx) => {
       const row = (
         await tx.query<{ password: string; email: string }>(
-          "select password,email from users where id=$1 and role='admin' and not disabled for update",
+          "select password,email from users where id=$1 and not disabled for update",
           [me.id],
         )
       ).rows[0];
@@ -71,8 +71,8 @@ export async function secureAccount(
         tx,
         me.id,
         action === "codes"
-          ? "Administrator recovery codes replaced"
-          : "Administrator credentials updated and recovery codes replaced",
+          ? "Account recovery codes replaced"
+          : "Account credentials updated and recovery codes replaced",
       );
       const codes = Array.from({ length: 4 }, () =>
         randomBytes(20).toString("hex").match(/.{8}/g)!.join("-"),
@@ -107,7 +107,7 @@ export async function recover(db: Database, f: Fields) {
   await db.transaction(async (tx) => {
     const row = (
       await tx.query<{ id: string }>(
-        "select id from users where email=$1 and role='admin' and not disabled for update",
+        "select id from users where email=$1 and not disabled for update",
         [login],
       )
     ).rows[0];
@@ -123,6 +123,6 @@ export async function recover(db: Database, f: Fields) {
       row.id,
       await encode(next),
     ]);
-    await revoke(tx, row.id, "Administrator password recovered");
+    await revoke(tx, row.id, "Account password recovered");
   });
 }

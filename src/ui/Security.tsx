@@ -39,7 +39,7 @@ export function Security({
   return (
     <section className="panel">
       <h2>
-        {reset ? "Recover administrator account" : "Administrator security"}
+        {reset ? "Recover account" : "Account security"}
       </h2>
       {reset ? (
         <p>

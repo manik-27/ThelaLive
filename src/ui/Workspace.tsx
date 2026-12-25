@@ -474,7 +474,7 @@ export default function Workspace({
               )}
               {current === "Profile" && (
                 <>
-                  {me.role === "admin" && me.email && security?.(me.email)}
+                  {me.email && security?.(me.email)}
                   {frm("profile", "Save", [
                     field("name", "Name", me.name),
                     {

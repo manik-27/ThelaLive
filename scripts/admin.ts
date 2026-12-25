@@ -10,6 +10,9 @@ async function main() {
         [email],
       );
       if (!r.rows.length) throw Error("Existing customer required");
+      await tx.query("delete from recovery_codes where owner=$1", [
+        r.rows[0].id,
+      ]);
       await tx.query("delete from sessions where owner=$1", [r.rows[0].id]);
       await tx.query(
         "insert into audit(actor,detail,stamp) values($1,'Local administrator provisioned',$2)",

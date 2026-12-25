@@ -147,7 +147,7 @@ export default function Live() {
                   style={{ marginTop: "1rem" }}
                   onClick={() => setReset(true)}
                 >
-                  Recover administrator account
+                  Recover account
                 </button>
               </p>
             )}

@@ -41,3 +41,9 @@ Native PostgreSQL passed the five transaction and authorization subtests plus th
 ## Administrator security
 
 A temporary administrator completed the public Chrome journey at mobile width. The site rejected an incorrect current password, accepted an email and password change, allowed sign-in with the updated credentials, reset the password with a saved code, rejected reuse and issued a new set. Database verification found zero active sessions, four code fingerprints and three audit entries for the test account before cleanup. The local integration test covered cross-role denial, invalidation across sessions, replacement, concurrent use and expiry. The temporary account was removed.
+
+## Customer and vendor account security
+
+Chrome on the public site verified both customer and vendor profiles at 390 px. Each journey rejected an incorrect current password, changed email and password, signed in with the new credentials, recovered using a saved code, rejected replay, signed back in and generated fresh codes. Neon readback showed four new fingerprints and zero active sessions per account after reissue. The customer's saved item and the vendor's approved status persisted. The temporary accounts and related records were removed.
+
+Local integration and Chrome tests passed for all three roles. Integration coverage includes disabled accounts, duplicate emails, cross-account code misuse, concurrent recovery attempts and expiry. The separate public demo opened with API requests blocked.
