@@ -3,7 +3,7 @@ import type { Database, Transaction } from "../market/sql";
 import { z } from "zod";
 import { digest, requireThat } from "../market/service";
 import type { Actor, Fields } from "../market/model";
-const derive = (password: string, salt: string) =>
+export const derive = (password: string, salt: string) =>
   new Promise<Buffer>((resolve, reject) =>
     scrypt(
       password,
@@ -68,6 +68,11 @@ export async function authenticate(db: Database, action: string, f: Fields) {
           ),
         "Sign-in failed",
       );
+      const current = await tx.query(
+        "select id from users where id=$1 and email=$2 and password=$3 and not disabled for update",
+        [stored.id, email, stored.password],
+      );
+      requireThat(current.rows.length, "Sign-in failed");
       id = stored.id;
     }
     const token = randomBytes(32).toString("hex");
@@ -83,7 +88,7 @@ export async function authenticate(db: Database, action: string, f: Fields) {
 export async function actor(tx: Transaction, token: string) {
   const u = (
     await tx.query<Actor>(
-      "select u.id,u.name,u.role,u.address from users u join sessions s on s.owner=u.id where s.token=$1 and s.expires>$2 and not u.disabled",
+      "select u.id,u.name,u.role,u.address,u.email from users u join sessions s on s.owner=u.id where s.token=$1 and s.expires>$2 and not u.disabled",
       [await digest(token), Date.now()],
     )
   ).rows[0];

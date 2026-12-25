@@ -1,7 +1,7 @@
 # Known limitations
 
 - The deployed runtime uses pooled Neon PostgreSQL. Failover and load capacity remain untested. Free quotas and idle compute can delay or interrupt requests.
-- Account identifiers use email and password. Mailbox verification, forgotten-password delivery and SMS OTP need a separate integration. Vendor approval uses a human review of the submitted business profile. Identity-document verification was not tested.
+- Account identifiers use email and password. Administrator recovery requires a previously saved code and the current sign-in email. Mailbox verification, emailed reset links and SMS OTP remain unavailable. Losing both password and codes requires a trusted operator. Vendor approval uses a human review of the submitted business profile. Identity-document verification was not tested.
 - Copy the pickup code when it is issued. Only its digest is stored. Losing the code requires cancellation and a fresh reservation while stock is available.
 - Expiry and cart cleanup occur on subsequent authenticated market requests. The next market operation releases expired stock before calculating availability. No wall-clock scheduler runs while the server is idle.
 - Walking uses a user-defined straight segment. Street routing, turn directions and walking progress along a multi-segment path are outside the reviewed implementation. Browser positions can be stale indoors or while a tab is suspended. Stationary shops remain open until switched offline.

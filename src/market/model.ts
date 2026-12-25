@@ -1,5 +1,11 @@
 export type Role = "customer" | "vendor" | "admin";
-export type Actor = { id: string; name: string; role: Role; address: string };
+export type Actor = {
+  email?: string;
+  id: string;
+  name: string;
+  role: Role;
+  address: string;
+};
 export type Vendor = {
   id: string;
   name: string;

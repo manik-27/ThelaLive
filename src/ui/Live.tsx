@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useLocale } from "./locale";
+import { Security, RecoveryKit, type Kit } from "./Security";
 import Workspace from "./Workspace";
 import Form from "./Form";
 import type { Fields, Repository } from "../market/model";
@@ -43,10 +44,34 @@ export default function Live() {
   useEffect(() => {
     document.documentElement.lang = ["en", "hi", "kn", "ta"][locale];
   }, [locale]);
+  const [reset, setReset] = useState(false),
+    [kit, setKit] = useState<Kit>();
+  async function secure(action: string, fields: Fields) {
+    const result = await api(action, fields);
+    login(false);
+    mode(false);
+    setReset(false);
+    status("");
+    if (action === "recover")
+      status(
+        "Password reset. Sign in and generate new recovery codes under Profile.",
+      );
+    else setKit(result);
+  }
+  if (kit) return <RecoveryKit kit={kit} done={() => setKit(undefined)} />;
+  if (reset)
+    return (
+      <main>
+        <Security submit={secure} />
+        <button onClick={() => setReset(false)}>Back to sign in</button>
+      </main>
+    );
   if (signed)
     return (
       <Workspace
         repo={repo}
+        security={(email) => <Security email={email} submit={secure} />}
+
         exit={async () => {
           try {
             await api("logout");
@@ -116,6 +141,16 @@ export default function Live() {
             >
               {t(register ? "Sign in" : "Create account")}
             </button>
+            {!register && (
+              <p>
+                <button
+                  style={{ marginTop: "1rem" }}
+                  onClick={() => setReset(true)}
+                >
+                  Recover administrator account
+                </button>
+              </p>
+            )}
           </section>
           <section className="panel">
             <p className="market-label">Independent portfolio demo</p>
@@ -124,7 +159,14 @@ export default function Live() {
               Try the customer, vendor and market desk workflows with fictional
               stock and a simulated evening market.
             </p>
-            <a className="link" href={process.env.NEXT_PUBLIC_VERCEL_ENV ? "https://manik-27.github.io/ThelaLive/" : "/demo/index.html"}>
+            <a
+              className="link"
+              href={
+                process.env.NEXT_PUBLIC_VERCEL_ENV
+                  ? "https://manik-27.github.io/ThelaLive/"
+                  : "/demo/index.html"
+              }
+            >
               Open demo
             </a>
           </section>

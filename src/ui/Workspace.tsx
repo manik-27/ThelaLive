@@ -14,10 +14,17 @@ import Inventory from "./Inventory";
 type Props = {
   repo: Repository;
   demo?: boolean;
+  security?: (email: string) => React.ReactNode;
   tools?: React.ReactNode;
   exit?: () => void;
 };
-export default function Workspace({ repo, demo, tools, exit }: Props) {
+export default function Workspace({
+  repo,
+  demo,
+  tools,
+  exit,
+  security,
+}: Props) {
   const [data, setData] = useState<Snapshot>(),
     [tab, setTab] = useState(""),
     [msg, setMsg] = useState(""),
@@ -467,6 +474,7 @@ export default function Workspace({ repo, demo, tools, exit }: Props) {
               )}
               {current === "Profile" && (
                 <>
+                  {me.role === "admin" && me.email && security?.(me.email)}
                   {frm("profile", "Save", [
                     field("name", "Name", me.name),
                     {

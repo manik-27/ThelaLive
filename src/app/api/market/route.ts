@@ -3,6 +3,7 @@ import { database } from "@/server/database";
 import { authenticate, actor, limit } from "@/server/auth";
 import { snapshot, command, digest, expire, Rejected } from "@/market/service";
 import { keypair, subscribe, deliver } from "@/server/push";
+import { secureAccount, recover } from "@/server/security";
 import { photo } from "@/server/photo";
 import type { Fields } from "@/market/model";
 import { z } from "zod";
@@ -51,6 +52,15 @@ async function handle(req: NextRequest, post: boolean) {
     }
     const db = await database(),
       token = req.cookies.get("thela_session")?.value || "";
+    if (post && ["credentials", "codes", "recover"].includes(action)) {
+      const data =
+        action === "recover"
+          ? await recover(db, fields)
+          : await secureAccount(db, token, action, fields);
+      const res = reply(data ?? { message: "Password reset" });
+      res.cookies.delete("thela_session");
+      return res;
+    }
     if (post && ["register", "login"].includes(action)) {
       const session = await authenticate(db, action, fields);
       const res = reply({ message: "Signed in" });

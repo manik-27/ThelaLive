@@ -37,3 +37,7 @@ Native PostgreSQL passed the five transaction and authorization subtests plus th
 ## Public live verification
 
 [Production](https://thelalive.vercel.app/) returned HTTP 200 and the unauthenticated market endpoint returned 401. Chrome used separate sessions for a customer, vendor and administrator. The test covered public registration, approval, simulated browser location, inventory publication, a reservation, incentive negotiation, code-confirmed completion and complaint resolution. A separate connection to Neon main verified an approved vendor, six of seven units remaining, a completed hold, the accepted ₹12 offer and the recorded decision. Temporary test records were removed and zero matching production accounts remained. The independent demo and walkthrough returned HTTP 200.
+
+## Administrator security
+
+A temporary administrator completed the public Chrome journey at mobile width. The site rejected an incorrect current password, accepted an email and password change, allowed sign-in with the updated credentials, reset the password with a saved code, rejected reuse and issued a new set. Database verification found zero active sessions, four code fingerprints and three audit entries for the test account before cleanup. The local integration test covered cross-role denial, invalidation across sessions, replacement, concurrent use and expiry. The temporary account was removed.

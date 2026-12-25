@@ -42,6 +42,15 @@ async function open() {
         );
         await tx.exec("insert into migrations values(2)");
       }
+      if (
+        !(await tx.query("select version from migrations where version=3")).rows
+          .length
+      ) {
+        await tx.exec(
+          await readFile(path.resolve("db/003-recovery.sql"), "utf8"),
+        );
+        await tx.exec("insert into migrations values(3)");
+      }
     });
     return db;
   } catch (error) {
