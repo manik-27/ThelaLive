@@ -1,5 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
-import type { PGlite, Transaction } from "@electric-sql/pglite";
+import type { Database, Transaction } from "../market/sql";
 import { z } from "zod";
 import { digest, requireThat } from "../market/service";
 import type { Actor, Fields } from "../market/model";
@@ -14,7 +14,7 @@ const derive = (password: string, salt: string) =>
     ),
   );
 export async function limit(
-  db: PGlite,
+  db: Database,
   key: string,
   max: number,
   window: number,
@@ -31,7 +31,7 @@ export async function limit(
   });
   requireThat(hits <= max, "Too many attempts. Try again later.");
 }
-export async function authenticate(db: PGlite, action: string, f: Fields) {
+export async function authenticate(db: Database, action: string, f: Fields) {
   const email = z.email().max(254).parse(f.email).toLowerCase(),
     password = z.string().min(12).max(128).parse(f.password);
   await limit(db, "auth-global", 100, 600000);

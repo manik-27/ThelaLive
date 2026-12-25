@@ -2,15 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { postgres } from "../src/server/postgres";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import EmbeddedPostgres from "embedded-postgres";
 import { authenticate, actor } from "../src/server/auth";
 import { command, expire, snapshot } from "../src/market/service";
 import type { Actor, Fields } from "../src/market/model";
 test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
-  const db = new PGlite();
-  t.after(() => db.close());
-  await db.exec(await readFile("db/001-market.sql", "utf8"));
-  await db.exec(await readFile("db/002-preferences.sql", "utf8"));
-  await db.exec(await readFile("demo/seed.sql", "utf8"));
+  const external = process.env.TEST_NATIVE_POSTGRES === "1";
+  const password = crypto.randomUUID();
+  const cluster = external
+    ? new EmbeddedPostgres({
+        databaseDir: await mkdtemp(join(tmpdir(), "thela-pg-")),
+        port: 56437,
+        user: "postgres",
+        password,
+        persistent: false,
+        autoRehydrateSymlinks: true,
+        onLog: () => {},
+      })
+    : undefined;
+  if (cluster) {
+    await cluster.initialise();
+    await cluster.start();
+  }
+  const db = cluster
+    ? postgres(
+        "postgresql://postgres:" + password + "@127.0.0.1:56437/postgres",
+      )
+    : new PGlite();
+  t.after(async () => {
+    await db.close();
+    await cluster?.stop();
+  });
+  const execute = (sql: string) => db.transaction((tx) => tx.exec(sql));
+  await execute(await readFile("db/001-market.sql", "utf8"));
+  await execute(await readFile("db/002-preferences.sql", "utf8"));
+  await execute(await readFile("demo/seed.sql", "utf8"));
   const users = (await db.query<Actor>("select * from users order by id")).rows,
     [buyer, vendor, admin, other] = users;
   const now = Date.parse("2026-12-25T19:45:00+05:30");
@@ -34,7 +64,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
     await assert.rejects(
       authenticate(db, "login", { ...f, password: crypto.randomUUID() }),
     );
-    await db.exec("update sessions set expires=0");
+    await execute("update sessions set expires=0");
     assert.equal(await db.transaction((tx) => actor(tx, token)), undefined);
     await assert.rejects(
       act(buyer, "moderate", {

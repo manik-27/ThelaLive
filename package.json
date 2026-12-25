@@ -13,12 +13,14 @@
     "prebuild": "npm run demo:build",
     "admin": "tsx scripts/admin.ts",
     "test": "tsx --test tests/*.test.ts",
+    "test:postgres": "TEST_NATIVE_POSTGRES=1 tsx --test tests/market.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "^0.35.6",
@@ -28,9 +30,11 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "embedded-postgres": "^19.0.0-beta.20",
     "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "eslint-config-next": "16.5.3",

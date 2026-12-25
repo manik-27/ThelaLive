@@ -145,7 +145,7 @@ export default function Workspace({ repo, demo, tools, exit }: Props) {
     <>
       <header>
         <strong>ThelaLive</strong>
-        <small>{demo ? "DEMO · FICTIONAL MARKET" : "LOCAL MARKET"}</small>
+        <small>{demo ? "DEMO · FICTIONAL MARKET" : "LIVE MARKET"}</small>
         {tools}
         <label className="switch">
           Language

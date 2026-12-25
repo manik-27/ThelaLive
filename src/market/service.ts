@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Transaction } from "@electric-sql/pglite";
+import type { Transaction } from "./sql";
 import type {
   Actor,
   Role,

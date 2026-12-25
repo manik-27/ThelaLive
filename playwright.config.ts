@@ -10,8 +10,16 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:3198", channel: "chrome" },
   webServer: {
     command:
-      "npx tsx tests/start-review.ts && npm start -- --hostname 127.0.0.1 --port 3198",
+      process.env.THELA_NATIVE_BROWSER === "1"
+        ? "npm start -- --hostname 127.0.0.1 --port 3198"
+        : "npx tsx tests/start-review.ts && npm start -- --hostname 127.0.0.1 --port 3198",
     url: "http://127.0.0.1:3198",
-    env: { THELA_DATA_DIR: mkdtempSync(path.join(tmpdir(), "thela-e2e-")) },
+    env:
+      process.env.THELA_NATIVE_BROWSER === "1"
+        ? {}
+        : {
+            THELA_DATABASE_URL: "",
+            THELA_DATA_DIR: mkdtempSync(path.join(tmpdir(), "thela-e2e-")),
+          },
   },
 });

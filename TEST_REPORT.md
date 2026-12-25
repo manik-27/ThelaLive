@@ -29,3 +29,7 @@ See [limitations](KNOWN_LIMITATIONS.md) for integration and security-review boun
 Chrome loaded [the GitHub Pages release](https://manik-27.github.io/ThelaLive/) over HTTPS with HTTP 200 at a 390 px viewport. The reviewer created a fictional Rose Street Greens hold, observed the second hold in vendor Pickups and opened the admin Desk. The [walkthrough](https://manik-27.github.io/ThelaLive/walkthrough.html) loaded all three images at original widths 390, 390 and 1280 pixels. The tested Pages release is `a81099f`. The public source repository returned HTTP 200.
 
 The public site runs the browser demo. The persistent API was verified locally in the earlier test run. Public API hosting requires a free persistent Node host or an external database adapter and host accounts.
+
+## Hosted adapter preflight
+
+Native PostgreSQL passed the five transaction and authorization subtests plus the parent suite. The production Next build and type checking passed. Chrome completed the customer, vendor and admin journey through the PostgreSQL adapter locally, including approval, stock, negotiation, pickup and complaint review. Remote deployment and remote persistence checks are pending provider authentication.

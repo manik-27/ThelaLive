@@ -1,6 +1,6 @@
 import * as push from "web-push";
 import { z } from "zod";
-import type { PGlite, Transaction } from "@electric-sql/pglite";
+import type { Database, Transaction } from "../market/sql";
 import { digest, requireThat } from "../market/service";
 export function allowedEndpoint(endpoint: string) {
   try {
@@ -57,7 +57,7 @@ export async function subscribe(tx: Transaction, token: string, raw: unknown) {
   );
 }
 let sending = false;
-export async function deliver(db: PGlite, send = push.sendNotification) {
+export async function deliver(db: Database, send = push.sendNotification) {
   if (sending || !process.env.THELA_PUSH_CONTACT) return;
   sending = true;
   try {
