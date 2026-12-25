@@ -32,4 +32,8 @@ The public site runs the browser demo. The persistent API was verified locally i
 
 ## Hosted adapter preflight
 
-Native PostgreSQL passed the five transaction and authorization subtests plus the parent suite. The production Next build and type checking passed. Chrome completed the customer, vendor and admin journey through the PostgreSQL adapter locally, including approval, stock, negotiation, pickup and complaint review. Remote deployment and remote persistence checks are pending provider authentication.
+Native PostgreSQL passed the five transaction and authorization subtests plus the parent suite. The production Next build and type checking passed. Chrome completed the customer, vendor and admin journey through the PostgreSQL adapter locally, including approval, stock, negotiation, pickup and complaint review. The same browser journey passed with the isolated Neon QA branch.
+
+## Public live verification
+
+[Production](https://thelalive.vercel.app/) returned HTTP 200 and the unauthenticated market endpoint returned 401. Chrome used separate sessions for a customer, vendor and administrator. The test covered public registration, approval, simulated browser location, inventory publication, a reservation, incentive negotiation, code-confirmed completion and complaint resolution. A separate connection to Neon main verified an approved vendor, six of seven units remaining, a completed hold, the accepted ₹12 offer and the recorded decision. Temporary test records were removed and zero matching production accounts remained. The independent demo and walkthrough returned HTTP 200.

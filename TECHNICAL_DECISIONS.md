@@ -6,7 +6,7 @@ The Next.js server runs the live HTTP API and authenticates every private read a
 
 ## Database and identity
 
-PGlite provides PostgreSQL locally without installing a database daemon or Docker. A single Node process owns the on-disk database. Use SQL migrations and parameterized queries. Inventory updates, holds, event records and most workflow notifications share transactions. For a horizontally scaled API, implement a pooled PostgreSQL adapter for the transaction interface and repeat the concurrency suite across independent connections.
+PGlite provides PostgreSQL locally without installing a database daemon or Docker. A single Node process owns the on-disk database. Use SQL migrations and parameterized queries. Inventory updates, holds, event records and most workflow notifications share transactions. The hosted API uses a pg pool and advisory-locked migrations. Native PostgreSQL concurrency tests cover independent connections.
 
 Password sign-in avoids SMS costs. The email address is an account identifier. Passwords use salted scrypt with N=32768, r=8 and p=3. Sessions use 32 random bytes, a digest in storage and an eight-hour HTTP-only cookie. HTTPS enables the Secure flag. Registration constrains roles, and operations check ownership inside the transaction. The session and rate-limit tables survive restarts. See [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
@@ -17,7 +17,7 @@ Password sign-in avoids SMS costs. The email address is an account identifier. P
 | Existing local machine | Disk and availability depend on its owner | Selected for the persistent live review. No provider account, card, subscription or domain is needed. |
 | Cloudflare Pages Free | 500 builds/month, one concurrent build | Preferred optional static demo host. Build once and mirror the artifact on another static server if plans change. [Pages limits](https://developers.cloudflare.com/pages/platform/limits/) |
 | Workers Free | 100,000 requests/day and 10 ms CPU per invocation | A future thin API is possible. The disk database and current scrypt implementation require a different runtime. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) |
-| Neon Free | No card required, 100 CU-hours/project/month, 1 GB storage/project, 5 GB egress/project | Candidate for a future hosted PostgreSQL adapter. Exhaustion and idle compute affect the live service. [Pricing](https://neon.com/pricing) |
+| Neon Free | No card required, 100 CU-hours/project/month, 1 GB storage/project, 5 GB egress/project | Selected for the hosted PostgreSQL adapter. Exhaustion and idle compute affect the live service. [Pricing](https://neon.com/pricing) |
 | Public OSM raster tiles | Best effort, attribution required, no bulk requests | Explicitly enabled by the viewer. Browser caching and attribution remain enabled. Coordinate radar and listings work independently. [Tile policy](https://operations.osmfoundation.org/policies/tiles/) |
 
 Use free host subdomains and free-only account settings if deployment is authorized. Stop at a billing or card requirement. Retain local runnable copies. Provider pricing and capacity can change.

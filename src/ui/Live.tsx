@@ -124,7 +124,7 @@ export default function Live() {
               Try the customer, vendor and market desk workflows with fictional
               stock and a simulated evening market.
             </p>
-            <a className="link" href="/demo/index.html">
+            <a className="link" href={process.env.NEXT_PUBLIC_VERCEL_ENV ? "https://manik-27.github.io/ThelaLive/" : "/demo/index.html"}>
               Open demo
             </a>
           </section>

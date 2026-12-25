@@ -2,7 +2,7 @@
 
 Reserve fresh produce from a mobile cart or neighbourhood shop, meet the seller and pay directly. The customer, vendor and administrative workspaces share inventory, reservations, proximity offers and moderation decisions.
 
-[Explore the fictional market](https://manik-27.github.io/ThelaLive/) · [Screenshot walkthrough](https://manik-27.github.io/ThelaLive/walkthrough.html)
+[Open the live marketplace](https://thelalive.vercel.app/) · [Explore the fictional market](https://manik-27.github.io/ThelaLive/) · [Screenshot walkthrough](https://manik-27.github.io/ThelaLive/walkthrough.html)
 
 ## Run locally
 

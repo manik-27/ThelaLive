@@ -24,12 +24,12 @@ For an authorized Cloudflare Pages deployment, use build command `npm ci && npm 
 
 ## Live hosting decision
 
-The reviewed live target is the local persistent Node runtime. A public live deployment needs a persistent machine and HTTPS. Set `THELA_ORIGIN` to the exact external HTTPS origin behind a trusted reverse proxy and keep the backend port private. Confirm backup/retention arrangements before accepting personal data. Cloudflare static hosting cannot run the disk-backed API. Moving to a Workers API plus a hosted database requires replacing the server storage and password runtime and verifying transaction isolation there. Free-tier limits can interrupt service. The independent demo can stay on a separate host.
+[Production](https://thelalive.vercel.app/) runs on Vercel Hobby in Singapore with a pooled Neon Free PostgreSQL connection. The CLI deployment uses the Next.js build command directly. GitHub Pages serves the separately published demo. Source pushes and production releases are separate.
 
 ## Hosted PostgreSQL rollout
 
-The hosted candidate uses a personal, noncommercial Vercel Hobby project and Neon Free PostgreSQL. Check the actual account plans before provisioning. Stop at any requirement for billing, a payment card or a paid upgrade. Provider references: [Hobby](https://vercel.com/docs/plans/hobby) and [Neon Free](https://neon.com/pricing).
+The live deployment uses a personal, noncommercial Vercel Hobby project and Neon Free PostgreSQL. Check the actual account plans before provisioning. Stop at any requirement for billing, a payment card or a paid upgrade. Provider references: [Hobby](https://vercel.com/docs/plans/hobby) and [Neon Free](https://neon.com/pricing).
 
 Configure THELA_DATABASE_URL as a server-only production environment variable with the pooled Neon connection string. Keep THELA_DATA_DIR unset. The PostgreSQL client verifies TLS certificates for remote hosts. Initial startup obtains a transactional advisory lock and runs outstanding SQL migrations. Missing hosted configuration fails closed on Vercel. Keep test and production environments separate. The GitHub Pages demo has its own database in browser memory.
 
-Run `npm run test:postgres` to exercise independent PostgreSQL connections and `npx tsx tests/postgres-browser.ts` after the Next build to test all three roles against a disposable PostgreSQL cluster. Each uses its own local database. Production verification still requires an authenticated deployment, a test-only review account for each role and a persistence check across sessions.
+Run `npm run test:postgres` to exercise independent PostgreSQL connections and `npx tsx tests/postgres-browser.ts` after the Next build to test all three roles against a disposable PostgreSQL cluster. Each uses its own local database. Production verification used temporary accounts and a separate connection for readback. See TEST_REPORT.md.

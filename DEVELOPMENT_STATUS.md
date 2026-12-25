@@ -9,7 +9,7 @@
 | Saved addresses, manual stock changes and in-app inbox | Implemented | Broader device coverage pending |
 | Device push and dictation | In progress | Delivery adapter tested with a double. Hardware testing pending |
 | Full four-language copy | In progress | Some text remains English |
-| Public persistent API | Blocked | PostgreSQL adapter verified locally. Pending authentication to free hosting and database accounts |
+| Public persistent API | Tested | Vercel Hobby, Neon Free, three-role Chrome journey and independent database readback |
 | Android backend integration | Not started | Future client work |
 
 See [test report](TEST_REPORT.md) and [limitations](KNOWN_LIMITATIONS.md).

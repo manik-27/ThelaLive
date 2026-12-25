@@ -1,6 +1,6 @@
 # Known limitations
 
-- The reviewed live runtime has one database-owning process. External database failover, multi-instance writes and load capacity have not been tested. A host outage makes live transactions unavailable.
+- The deployed runtime uses pooled Neon PostgreSQL. Failover and load capacity remain untested. Free quotas and idle compute can delay or interrupt requests.
 - Account identifiers use email and password. Mailbox verification, forgotten-password delivery and SMS OTP need a separate integration. Vendor approval uses a human review of the submitted business profile. Identity-document verification was not tested.
 - Copy the pickup code when it is issued. Only its digest is stored. Losing the code requires cancellation and a fresh reservation while stock is available.
 - Expiry and cart cleanup occur on subsequent authenticated market requests. The next market operation releases expired stock before calculating availability. No wall-clock scheduler runs while the server is idle.
@@ -12,4 +12,4 @@
 - Images and evidence are stored in the database with small byte and pixel limits. Private-evidence retention periods, account deletion and an operational backup schedule need an operator decision before a public pilot.
 - Customer and vendor workspaces were exercised with Chrome and emulated viewport/geolocation. Physical Android/iOS devices, Safari, long-running outdoor sessions and screen-reader review remain unverified.
 - The APK was inspected as a ZIP archive and the team guide was read. The APK was not launched on an emulator or phone. Web visual design is provisional. No Android backend connection was made.
-- GitHub Pages serves the interactive demo. Hosting the live API requires persistent storage and a Node runtime. Live accounts and transactions currently run locally.
+- GitHub Pages serves the independent fictional demo. Vercel Hobby hosts the personal portfolio application. Commercial operation requires a separate hosting review.

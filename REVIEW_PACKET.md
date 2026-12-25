@@ -14,4 +14,6 @@ For live local review, follow [setup and admin provisioning](README.md). Use sep
 - [Feature status](DEVELOPMENT_STATUS.md), [business rules](PRODUCT_SPECIFICATION.md), [test report](TEST_REPORT.md)
 - [Security and storage decisions](TECHNICAL_DECISIONS.md), [deployment](DEPLOYMENT.md), [remaining limitations](KNOWN_LIMITATIONS.md)
 
-The public source snapshot uses a GitHub privacy address. Original local history is retained separately. The static release contains the previously tested demo assets. Real accounts, verification records, evidence and sales require the local Next.js API.
+[Open the live site](https://thelalive.vercel.app/). Sign in at the same URL for every role. Public registration supports customers and vendors. The operator provisions administrative access separately after checking the account identity.
+
+The public source snapshot uses a GitHub privacy address. Original local history is retained separately. The static release contains the previously tested demo assets. Real accounts, verification records, evidence and sales use the Vercel Next.js API and Neon Free PostgreSQL.
