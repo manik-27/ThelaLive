@@ -57,6 +57,10 @@ for (const role of ["customer", "vendor", "admin"])
     await click("I saved my codes · Sign in");
     await login(email, next);
     await click("Sign out");
+    if (role === "admin") {
+      await expect(page.getByText("Recover account")).toHaveCount(0);
+      await click("Customer");
+    }
     const reset = async () => {
       await click("Recover account");
       await fill("Sign-in email", email);
@@ -71,9 +75,40 @@ for (const role of ["customer", "vendor", "admin"])
       "Invalid or expired",
     );
     await click("Back to sign in");
+    if (role === "admin") await click("Admin");
     await login(email, replacement);
     await click("Profile");
     await fill("Current password", replacement);
     await click("Generate recovery codes only");
     await expect(page.locator("code")).toHaveCount(4);
   });
+
+test("role changes close registration and keep recovery off Admin", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const recovery = button("Recover account");
+  await page.goto("/");
+  await expect(recovery).toBeVisible();
+  for (const role of ["Vendor", "Customer"]) {
+    await button(role).click();
+    await recovery.click();
+    await expect(
+      page.getByLabel("Recovery code", { exact: true }),
+    ).toBeVisible();
+    await button("Back to sign in").click();
+    await button("Create new account").click();
+    await expect(recovery).toHaveCount(0);
+    await button("Admin").click();
+    await expect(button("Admin")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Sign in")).toBeVisible();
+    await expect(recovery).toHaveCount(0);
+    await expect(page.getByLabel("Recovery code", { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(/Create (new )?account/i)).toHaveCount(0);
+  }
+  await button("Vendor").click();
+  await expect(recovery).toBeVisible();
+});

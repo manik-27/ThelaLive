@@ -34,3 +34,7 @@ Published the upgrade to Vercel and GitHub Pages. Both public interfaces passed 
 ## Street map resilience
 
 Guest and sample views show an attributed map when raster tiles decode. A manual diagram switch and automatic fallback cover tile failures, missing WebGL and timeouts. Dotted paths are fictional sample routes only. Real positions are approximate and have no inferred route. The offline homepage after service worker activation contains only the saved fictional catalog and diagram. No street tiles are stored. See TEST_REPORT.md for the isolated load smoke.
+
+## Admin sign-in presentation
+
+Admin selection hides public recovery and registration. Customer and Vendor retain recovery. See the operator guidance in DEPLOYMENT.md. No account, API or schema changes.

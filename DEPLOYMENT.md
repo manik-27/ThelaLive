@@ -43,3 +43,7 @@ Use [Brevo Free](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-
 3. Deploy a new production build. The first API connection applies migration 004 transactionally under the existing migration lock. Existing accounts start unverified. The canonical link origin is https://thelalive.vercel.app/. The standalone demo uses local data only.
 4. Use only approved inboxes and isolated accounts for live testing. For each role, verify via Profile with the current password, request a reset via Recover account, confirm sign-in with the replacement password and check old links and sessions fail. Replace recovery codes after resetting and store privately. Avoid changing the operator account during testing.
 5. If delivery fails, check Brevo transactional activity and sender approval. Restore the previous deployment if necessary. Keep the additive schema and recovery-code fallback. Never report a generic reset response as proof of delivery.
+
+### Authorized operator recovery
+
+The Admin sign-in panel intentionally offers neither registration nor recovery. If locked out, open the shared **Recover account** form from the default Customer sign-in screen. Enter the administrator account’s verified address for a reset link, or use the account’s saved single-use recovery code. The role selector does not grant privileges or change the account role. After resetting, select Admin to sign in and replace the recovery codes in Profile. Keep links and codes private.

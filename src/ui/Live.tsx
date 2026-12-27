@@ -113,7 +113,7 @@ export default function Live() {
       </main>
     );
   if (kit) return <RecoveryKit kit={kit} done={() => setKit(undefined)} />;
-  if (reset)
+  if (reset && role !== "admin")
     return (
       <main>
         <EmailActions api={api} />
@@ -210,6 +210,7 @@ export default function Live() {
                   key={r}
                   aria-pressed={role === r}
                   onClick={() => {
+                    setReset(false);
                     selectRole(r);
                     status("");
                     if (r === "admin") mode(false);
@@ -270,7 +271,7 @@ export default function Live() {
                       : "Create new account"}
                 </button>
               )}
-              {!register && (
+              {!register && role !== "admin" && (
                 <button onClick={() => setReset(true)}>Recover account</button>
               )}
             </div>

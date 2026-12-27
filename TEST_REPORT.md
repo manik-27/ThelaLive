@@ -82,3 +82,8 @@ Four targeted Chrome journeys passed after the fallback update. Checks covered b
 ### Public fallback verification
 
 Chrome at 390 × 844 checked Vercel deployment thelalive-ph60hpyw3 and Pages commit b44254e. Each public site returned four HTTP 200 PNG street tiles, reached the decoded OpenStreetMap state and showed ten sample markers. With tile requests blocked, both switched to the fictional schematic. Selecting Mango Lane opened its details and starting playback moved its pin. On Vercel, the install control was visible, an anonymous hold with a synthetic negative product ID returned 401 and reloading the root in browser offline mode showed the interactive diagram. Selecting a stall filtered its catalog. All 26 service worker cache entries matched the public allowlist. The original embedded browser and hardware installation were not tested directly.
+
+## Admin sign-in presentation
+
+Build, typecheck and targeted lint passed. Seven isolated Chrome tests passed covering all roles for email links, credential changes, code redemption and replay rejection, plus recovery visibility across registration and role changes.
+Public Chrome checks passed at 390 and 1280 px on thelalive.vercel.app, including switching from Vendor registration to Admin and back to Customer.
