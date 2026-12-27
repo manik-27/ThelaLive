@@ -65,3 +65,20 @@ Local application suite passed 19 tests. Native PostgreSQL passed 7 tests, inclu
 ### Released build 9e6cf01
 
 All 13 Chrome tests passed locally. Vercel deployment thelalive-ey60jsi4h served the role chooser at https://thelalive.vercel.app/. Public Chrome checks opened the guest catalog at mobile and desktop widths. Live inventory returned zero listings. The sample view had 25 decoded illustrations, nine deal listings and ten marker controls. Vendor selection, manifest and an offline navigation passed. GitHub Pages revision 73f6daf served the same illustrated preview at https://manik-27.github.io/ThelaLive/. Its three role views and vendor/admin analytics worked with API requests blocked and zero API calls observed. No new hosted accounts, email sends, real orders or load testing were needed for this release. Credential and link regressions used isolated local fixtures.
+
+### Bounded local load smoke and map fallback
+
+Run `npm run test:load` with loopback port 56439 free. The test starts a disposable native PostgreSQL cluster with synthetic fixtures, a fixed market clock and the application’s four-connection pool. It invokes catalog and transactional command code directly, with no HTTP, external services or production data. Timings include pool waits and exclude cluster setup. Percentiles use nearest rank.
+
+| Operation | Attempts | Parallel limit | Success | Expected conflicts | Unexpected errors | p50 ms | p95 ms | p99 ms | Max ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public catalog | 240 | 12 | 240 | 0 | 0 | 1.26 | 4.12 | 30.33 | 30.45 |
+| Last unit, distinct buyers | 32 | 16 | 1 | 31 | 0 | 4.71 | 13.20 | 13.46 | 13.46 |
+
+The final database contained one hold and zero remaining units. This single small-fixture run does not measure hosted capacity. No production load tests were performed.
+
+Four targeted Chrome journeys passed after the fallback update. Checks covered blocked street tiles, selection, sample motion, offline reload, offline vendor filtering, recovery of the simulated basket through Walking in the demo, guest rejection and isolation of signed-in sample browsing from real list, stock and holds. Native installation on hardware was not tested.
+
+### Public fallback verification
+
+Chrome at 390 × 844 checked Vercel deployment thelalive-ph60hpyw3 and Pages commit b44254e. Each public site returned four HTTP 200 PNG street tiles, reached the decoded OpenStreetMap state and showed ten sample markers. With tile requests blocked, both switched to the fictional schematic. Selecting Mango Lane opened its details and starting playback moved its pin. On Vercel, the install control was visible, an anonymous hold with a synthetic negative product ID returned 401 and reloading the root in browser offline mode showed the interactive diagram. Selecting a stall filtered its catalog. All 26 service worker cache entries matched the public allowlist. The original embedded browser and hardware installation were not tested directly.

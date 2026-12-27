@@ -1,0 +1,73 @@
+.diagram {
+  position: relative;
+  height: 320px;
+  background-color: #f5f1dd;
+  background-image: radial-gradient(#cdcdb4 1px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid #c1cbb7;
+  overflow: hidden;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.diagram svg {
+  width: 100%;
+  height: 100%;
+}
+.stop {
+  position: absolute;
+  width: 18%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  height: 42px;
+}
+.stop span {
+  display: block;
+  font: 650 12px/1.15 system-ui;
+  overflow-wrap: anywhere;
+  max-height: 44px;
+  overflow: hidden;
+  color: #184838;
+  margin: 4px auto 0;
+}
+.street .pin {
+  background: #1c583f;
+  color: white;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  padding: 0;
+  border: 3px solid white;
+  cursor: pointer;
+}
+.street button.pin[aria-pressed="true"] {
+  background: #a03716;
+  outline: 3px solid #e79943;
+  z-index: 3;
+}
+.stop:has([aria-pressed="true"]) {
+  z-index: 2;
+}
+.stop[data-moving="true"] {
+  animation: sampleMotion 8s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+.diagram[data-play="true"] .stop[data-moving="true"] {
+  animation-play-state: running;
+}
+@keyframes sampleMotion {
+  0% {
+    margin-left: -2%;
+  }
+  100% {
+    margin-left: 2%;
+  }
+}
+.mapState {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.mapState button {
+  font-size: 14px;
+  padding: 5px 12px;
+  margin: 4px 0 4px 8px;
+}

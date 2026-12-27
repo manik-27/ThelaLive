@@ -30,3 +30,7 @@ Released source checkpoint 63925be on Vercel. Migration 004 applied on Neon. Cus
 | Concurrency | Native PostgreSQL passed | 16 contending requests, isolated cluster |
 
 Published the upgrade to Vercel and GitHub Pages. Both public interfaces passed browser checks. The live catalog was empty at verification. Real-world movement, OS-level installation and live paid transactions were not tested. No billing changes or schema changes in the marketplace upgrade.
+
+## Street map resilience
+
+Guest and sample views show an attributed map when raster tiles decode. A manual diagram switch and automatic fallback cover tile failures, missing WebGL and timeouts. Dotted paths are fictional sample routes only. Real positions are approximate and have no inferred route. The offline homepage after service worker activation contains only the saved fictional catalog and diagram. No street tiles are stored. See TEST_REPORT.md for the isolated load smoke.

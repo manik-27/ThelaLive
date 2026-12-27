@@ -14,7 +14,8 @@
     "admin": "tsx scripts/admin.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:postgres": "TEST_NATIVE_POSTGRES=1 tsx --test tests/market.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:load": "tsx tests/load-smoke.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

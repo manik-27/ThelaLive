@@ -1,3 +1,4 @@
+import "@/ui/diagram.css";
 import type { Metadata } from "next";
 import "@/ui/market.css";
 import "@/ui/entry.css";
