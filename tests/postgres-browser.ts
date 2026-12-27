@@ -26,6 +26,15 @@ async function run() {
     const db = await database();
     try {
       await authenticate(db, "register", {
+        email: "verified-shopper@example.invalid",
+        password: process.env.THELA_TEST_PASSWORD!,
+        role: "customer",
+        name: "Market shopper",
+      });
+      await db.query(
+        "update users set email_verified=true where email='verified-shopper@example.invalid'",
+      );
+      await authenticate(db, "register", {
         email: "desk@example.invalid",
         password: process.env.THELA_TEST_PASSWORD,
         role: "customer",

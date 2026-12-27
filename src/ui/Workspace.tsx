@@ -10,17 +10,20 @@ import { field, number, select, upload } from "./fields";
 
 import Market from "./Market";
 import Walking from "./Walking";
+import { Insights, Pickup } from "./Insights";
 import Inventory from "./Inventory";
 type Props = {
   repo: Repository;
   demo?: boolean;
-  security?: (email: string) => React.ReactNode;
+  intent?: string;
+  security?: (email: string, verified: boolean) => React.ReactNode;
   tools?: React.ReactNode;
   exit?: () => void;
 };
 export default function Workspace({
   repo,
   demo,
+  intent,
   tools,
   exit,
   security,
@@ -117,10 +120,11 @@ export default function Workspace({
   };
   const tabs =
     data?.me.role === "admin"
-      ? ["Desk", "Cases", "Pickups", "Requests", "Profile"]
+      ? ["Desk", "Analytics", "Cases", "Pickups", "Requests", "Profile"]
       : data?.me.role === "vendor"
         ? [
             "Inventory",
+            "Analytics",
             "Pickups",
             "Requests",
             "Cases",
@@ -179,17 +183,25 @@ export default function Workspace({
               {me.role} / {me.name}
             </p>
             <h1>{t(current)}</h1>
-            <nav aria-label="Workspace">
+            <nav
+              aria-label="Workspace"
+              className={me.role === "customer" ? "customerNav" : undefined}
+            >
               {tabs.map((s) => (
                 <button
                   key={s}
                   className={s === current ? "active" : ""}
                   onClick={() => {
+                    window.scrollTo(0, 0);
                     setTab(s);
                     setMsg("");
                   }}
                 >
                   {t(s)}
+                  {s === "Pickups" &&
+                    data.holds.some((h) =>
+                      ["accepted", "held"].includes(h.state),
+                    ) && <span aria-hidden="true" className="dot" />}
                 </button>
               ))}
             </nav>
@@ -201,6 +213,8 @@ export default function Workspace({
             <fieldset disabled={busy}>
               {current === "Market" && (
                 <Market
+                  demo={demo}
+                  intent={intent}
                   data={data}
                   frm={frm}
                   pos={pos}
@@ -220,6 +234,7 @@ export default function Workspace({
                   price={price}
                 />
               )}
+              {current === "Analytics" && <Insights data={data} />}
               {current === "Inventory" && (
                 <Inventory
                   data={data}
@@ -255,6 +270,7 @@ export default function Workspace({
                             Expires{" "}
                             {new Date(Number(h.expires)).toLocaleTimeString()}
                           </p>
+                          <Pickup data={data} h={h} demo={demo} />
                           <div className="controls">
                             {me.role === "customer"
                               ? btn("cancel", "Cancel", { id: h.id })
@@ -474,7 +490,7 @@ export default function Workspace({
               )}
               {current === "Profile" && (
                 <>
-                  {me.email && security?.(me.email)}
+                  {me.email && security?.(me.email, Boolean(me.email_verified))}
                   {frm("profile", "Save", [
                     field("name", "Name", me.name),
                     {

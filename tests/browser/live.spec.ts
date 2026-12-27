@@ -21,9 +21,10 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
   const unique = crypto.randomUUID();
   const register = async (p: Page, role: string, name: string) => {
     await p.goto("/");
-    await p.getByRole("button", { name: "Create account" }).click();
+    await p.getByRole("button", { name: "Vendor", exact: true }).click();
+    await p.getByRole("button", { name: "Create new account" }).click();
     await p.getByLabel("Name", { exact: true }).fill(name);
-    await p.getByLabel("Account type").selectOption(role);
+
     await p.getByLabel("Email").fill(role + unique + "@example.invalid");
     await p.getByLabel("Password").fill(password);
     await p.getByRole("button", { name: "Create account" }).click();
@@ -37,6 +38,7 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
       .click();
     await expect(seller.getByText("Verification · pending")).toBeVisible();
     await desk.goto("/");
+    await desk.getByRole("button", { name: "Admin", exact: true }).click();
     await desk.getByLabel("Email").fill("desk@example.invalid");
     await desk.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
     await desk.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -58,7 +60,10 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     await expect(
       seller.getByRole("heading", { name: /Carrots/ }),
     ).toBeVisible();
-    await register(buyer, "customer", "Market shopper");
+    await buyer.goto("/");
+    await buyer.getByLabel("Email").fill("verified-shopper@example.invalid");
+    await buyer.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
+    await buyer.getByRole("button", { name: "Sign in", exact: true }).click();
     await buyer.getByRole("button", { name: "Reserve for 15 minutes" }).click();
     await expect(buyer.getByRole("status")).toContainText("Pickup code");
     const code = (await buyer.getByRole("status").innerText()).split(" ")[2];

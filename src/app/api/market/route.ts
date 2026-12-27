@@ -1,4 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import {
+  configured,
+  consumeLink,
+  issueLink,
+  emailLimit,
+  unavailable,
+} from "@/server/mail";
+import { after, NextRequest, NextResponse } from "next/server";
+import { catalog } from "@/market/catalog";
 import { database } from "@/server/database";
 import { authenticate, actor, limit } from "@/server/auth";
 import { snapshot, command, digest, expire, Rejected } from "@/market/service";
@@ -52,6 +60,49 @@ async function handle(req: NextRequest, post: boolean) {
     }
     const db = await database(),
       token = req.cookies.get("thela_session")?.value || "";
+    if (!post && req.nextUrl.searchParams.get("view") === "catalog")
+      return reply({ listings: await catalog(db, Date.now()) });
+    if (post && action === "emailLink") {
+      await consumeLink(db, fields);
+      const res = reply({
+        message:
+          fields.purpose === "verify"
+            ? "Email verified."
+            : "Password reset. Sign in and generate fresh recovery codes.",
+      });
+      if (fields.purpose === "reset") res.cookies.delete("thela_session");
+      return res;
+    }
+    if (post && action === "requestReset") {
+      const email = z.email().max(254).parse(fields.email).toLowerCase();
+      if (!configured()) return reply({ error: unavailable }, 503);
+      await emailLimit(db, email, "reset");
+      after(async () => {
+        try {
+          await issueLink(db, email, "reset");
+        } catch {
+          console.warn("Email reset delivery failed");
+        }
+      });
+      return reply({
+        message:
+          "If this email is verified, check your inbox and spam folder for a 15-minute reset link.",
+      });
+    }
+    if (post && action === "requestVerification") {
+      const me = await db.transaction((tx) => actor(tx, token));
+      if (!me?.email) return reply({ error: "Sign in required" }, 401);
+      if (me.email_verified)
+        return reply({ message: "Email already verified." });
+      if (!configured()) return reply({ error: unavailable }, 503);
+      await emailLimit(db, me.email, "verify");
+      if (!(await issueLink(db, me.email, "verify", me.id)))
+        return reply({ error: "Refresh your profile and try again." }, 409);
+      return reply({
+        message:
+          "Check your inbox for a verification link. It expires in 15 minutes.",
+      });
+    }
     if (post && ["credentials", "codes", "recover"].includes(action)) {
       const data =
         action === "recover"
@@ -63,6 +114,19 @@ async function handle(req: NextRequest, post: boolean) {
     }
     if (post && ["register", "login"].includes(action)) {
       const session = await authenticate(db, action, fields);
+      if (action === "register" && configured()) {
+        after(async () => {
+          try {
+            const me = await db.transaction((tx) => actor(tx, session));
+            if (me?.email && !me.email.endsWith(".invalid")) {
+              await emailLimit(db, me.email, "verify");
+              await issueLink(db, me.email, "verify", me.id);
+            }
+          } catch {
+            console.warn("Registration verification delivery failed");
+          }
+        });
+      }
       const res = reply({ message: "Signed in" });
       res.cookies.set("thela_session", session, {
         httpOnly: true,
@@ -88,6 +152,14 @@ async function handle(req: NextRequest, post: boolean) {
     const result = await db.transaction(async (tx) => {
       const me = await actor(tx, token);
       if (!me) return reply({ error: "Sign in required" }, 401);
+      if (["hold", "request"].includes(action) && !me.email_verified)
+        return reply(
+          {
+            error:
+              "Verify your email in Profile before reserving or requesting a visit.",
+          },
+          403,
+        );
       if (action === "pushKey") {
         if (!process.env.THELA_PUSH_CONTACT)
           return reply(

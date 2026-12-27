@@ -10,7 +10,12 @@ for (const role of ["customer", "vendor", "admin"])
     async (t) => {
       const db = new PGlite();
       t.after(() => db.close());
-      for (const file of ["001-market", "002-preferences", "003-recovery"])
+      for (const file of [
+        "001-market",
+        "002-preferences",
+        "003-recovery",
+        "004-email",
+      ])
         await db.exec(await readFile("db/" + file + ".sql", "utf8"));
       const f = {
         email: "desk@example.invalid",
@@ -35,7 +40,9 @@ for (const role of ["customer", "vendor", "admin"])
         }),
         /Email unavailable/,
       );
-      const second = await authenticate(db, "login", f);
+      if (role === "admin")
+        await assert.rejects(authenticate(db, "login", f), /Sign-in failed/);
+      const second = await authenticate(db, "login", { ...f, role });
       await assert.rejects(
         secureAccount(db, token, "codes", { current: crypto.randomUUID() }),
       );
@@ -46,11 +53,11 @@ for (const role of ["customer", "vendor", "admin"])
         next = crypto.randomUUID();
       const kit = await secureAccount(
         db,
-        await authenticate(db, "login", f),
+        await authenticate(db, "login", { ...f, role }),
         "credentials",
         { current, email, next },
       );
-      await assert.rejects(authenticate(db, "login", f));
+      await assert.rejects(authenticate(db, "login", { ...f, role }));
       const signed = await authenticate(db, "login", { email, password: next });
       const reset = { email, code: kit.codes[0], next: crypto.randomUUID() };
       await assert.rejects(recover(db, { ...reset, code: first.codes[0] }));

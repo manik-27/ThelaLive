@@ -5,6 +5,7 @@ import Workspace from "../src/ui/Workspace";
 import type { Actor, Repository, Role } from "../src/market/model";
 import { snapshot, expire, command } from "../src/market/service";
 import "../src/ui/market.css";
+import "../src/ui/entry.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 const start = Date.now(),
   base = Date.parse("2026-12-25T19:45:00+05:30");
@@ -23,6 +24,8 @@ async function init() {
   };
   await db.exec(await load("./schema.sql"));
   await db.exec(await load("./preferences.sql"));
+  await db.exec(await load("./recovery.sql"));
+  await db.exec(await load("./email.sql"));
   await db.exec(await load("./seed.sql"));
   await db.transaction(async (tx) => {
     const buyer = (

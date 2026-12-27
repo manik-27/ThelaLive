@@ -1,0 +1,493 @@
+.entry {
+  min-height: 100vh;
+  background: #f9f7ef;
+  color: #163f32;
+}
+.entry header {
+  justify-content: space-between;
+  border: 0;
+  background: transparent;
+  max-width: 1240px;
+  margin: auto;
+  padding: 23px 5%;
+}
+.entry strong span,
+.story em {
+  color: #ad441e;
+}
+.entry :is(button, select, input),
+.browse :is(button, input) {
+  border-radius: 11px;
+}
+.entry select {
+  background: transparent;
+  padding: 5px 14px;
+}
+.welcome {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 30px 7%;
+  align-items: center;
+  padding-top: 2.6vh;
+}
+.story h1 {
+  font-size: clamp(44px, 5vw, 73px);
+  line-height: 1.01;
+  margin: 20px 0;
+}
+.story em {
+  display: block;
+}
+.story p {
+  max-width: 435px;
+  font-size: 18px;
+}
+.story p.kicker {
+  color: #99502a;
+  font: bold 12px system-ui;
+  letter-spacing: 1.65px;
+}
+.cartArt {
+  background: center 53% / cover no-repeat;
+  aspect-ratio: 1.76;
+  border-radius: 22px;
+  margin-top: 24px;
+}
+.access {
+  background: white;
+  border-radius: 25px;
+  border: 1px solid #e3ded1;
+  padding: clamp(22px, 3vw, 42px);
+  box-shadow: 0 14px 45px #34311209;
+}
+.access h2 {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+.access form {
+  display: grid;
+  gap: 15px;
+  margin: 18px 0 6px;
+  align-items: stretch;
+}
+.access :is(input, form button, .guest) {
+  min-height: 49px;
+}
+.access input {
+  border-color: #c9cfc9;
+}
+.roles,
+.links,
+.mode,
+.tools,
+.chips {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.roles {
+  padding: 4px;
+  background: #f2f3ed;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+.roles button,
+.links button,
+.browse button.stall {
+  padding: 5px;
+  background: transparent;
+  color: #275542;
+  font-size: 14px;
+}
+.roles button {
+  flex: 1;
+}
+.roles button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 5px #18332224;
+}
+.links,
+.mode {
+  justify-content: space-between;
+}
+.links button:hover,
+.stall:hover {
+  text-decoration: underline;
+}
+.links button:first-child {
+  color: #a4401c;
+}
+.access .guest {
+  width: 100%;
+  margin: 14px 0 8px;
+  color: #20533c;
+  background: #edf5ea;
+  border: 1px solid #aac6b0;
+}
+.access small {
+  display: block;
+  text-align: center;
+  color: #536659;
+}
+.welcome footer {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: 14px;
+}
+.mode {
+  position: sticky;
+  top: 0;
+  background: #ffedcc;
+  padding: 10px 14px;
+  border-radius: 12px;
+  z-index: 4;
+  margin: 14px 0;
+}
+.tools input {
+  flex: 1;
+}
+.chips {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.chips button,
+.detail button {
+  background: white;
+  color: #224f37;
+  border: 1px solid #bbc7bb;
+  font-size: 14px;
+}
+.chips button[aria-pressed="true"] {
+  background: #20533c;
+  color: white;
+}
+.shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 182px), 1fr));
+  gap: 14px;
+}
+.shelves article {
+  position: relative;
+  background: white;
+  border-radius: 16px;
+  border-color: #e5e3d7;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 16px;
+}
+.shelves article div {
+  height: 148px;
+  background: center/contain no-repeat;
+  margin: 8px;
+}
+.shelves h3 {
+  margin: 0;
+}
+.shelves b {
+  font-size: 21px;
+}
+.shelves small {
+  display: block;
+  color: #596357;
+}
+.shelves .tag {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  background: #ffedcc;
+  padding: 2px 7px;
+  font-size: 12px;
+  border-radius: 8px;
+  color: #793917;
+}
+.street {
+  height: 320px;
+  background: #e4ebdc;
+  margin: 12px 0;
+}
+.street button.pin {
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 2px 6px #2225;
+}
+.detail button {
+  float: right;
+}
+@media (max-width: 800px) {
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 0;
+    max-width: 550px;
+  }
+  .access,
+  .story {
+    width: 100%;
+  }
+  .story h1 {
+    font-size: 32px;
+    margin: 7px 0;
+  }
+  .story p {
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .story p.kicker {
+    font-size: 10px;
+  }
+  .cartArt {
+    height: 115px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .entry header {
+    padding: 12px 5%;
+  }
+  .access {
+    padding: 16px;
+  }
+  .access h2 {
+    font-size: 26px;
+  }
+  .access form {
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .access :is(input, form button, .guest) {
+    min-height: 44px;
+  }
+  .access .guest {
+    margin-top: 5px;
+  }
+  .links button {
+    font-size: 13px;
+  }
+  .shelves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .shelves article {
+    padding: 10px;
+  }
+  .shelves article div {
+    height: 110px;
+  }
+  .mode {
+    font-size: 14px;
+  }
+  .tools button,
+  .mode button {
+    padding: 6px 10px;
+  }
+  .shelves .stall {
+    font-size: 13px;
+  }
+}
+.install {
+  position: relative;
+  margin-left: auto;
+}
+.install > button {
+  border: 1px solid #96b6a3;
+  color: #194d36;
+  background: #eef5e9;
+  font-size: 14px;
+}
+.install section {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  background: white;
+  z-index: 10;
+  width: min(330px, 85vw);
+  padding: 18px;
+  box-shadow: 0 8px 28px #18281829;
+  border-radius: 16px;
+}
+.install section strong {
+  font: 700 16px system-ui;
+  letter-spacing: 0;
+}
+@media (max-width: 600px) {
+  .entry header {
+    gap: 4px;
+  }
+  .install {
+    order: 3;
+    width: 100%;
+    margin: 0;
+  }
+  .install > button {
+    width: 100%;
+  }
+  .install section {
+    right: auto;
+    left: 0;
+  }
+  .story .cartArt {
+    height: 96px;
+  }
+}
+.marketTop,
+.sunsetRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.marketTop button {
+  background: #fff3d5;
+  color: #854118;
+  border-radius: 20px;
+  border: 1px solid #ecd8b2;
+}
+.sunsetRow {
+  background: #ffe7ca;
+  color: #753119;
+  border-radius: 16px;
+  padding: 14px;
+  flex-wrap: nowrap;
+  overflow: auto;
+  justify-content: start;
+}
+.sunsetRow > * {
+  flex: none;
+}
+.sunsetRow small {
+  display: block;
+}
+.sunsetRow button {
+  background: #fffaf0;
+  color: #753119;
+  font-size: 14px;
+}
+.sunsetRow del {
+  font-weight: 400;
+}
+.categories span {
+  vertical-align: middle;
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  background: white center/contain no-repeat;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.produceThumb {
+  float: right;
+  width: 94px;
+  height: 94px;
+  background: white center/contain no-repeat;
+  border-radius: 14px;
+}
+.shopperSearch label:first-child {
+  flex: 1;
+  min-width: min(230px, 100%);
+}
+.shopperSearch label:nth-child(2) {
+  display: none;
+}
+.panel[data-stall],
+.panel[data-stall] details,
+.panel[data-stall] input,
+.panel[data-stall] button {
+  border-radius: 14px;
+}
+.panel[data-stall] article form {
+  clear: both;
+}
+.dot {
+  display: inline-block;
+  background: #c74c1c;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  vertical-align: top;
+}
+.guestNav {
+  display: none;
+}
+.entry:has(.browse) h1 {
+  font-size: clamp(28px, 4vw, 52px);
+}
+.entry:has(.browse) .install {
+  display: none;
+}
+.tools select {
+  max-width: 26%;
+  background: white;
+}
+@media (max-width: 760px) {
+  .guestNav,
+  .customerNav {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0;
+    background: #fffffb;
+    z-index: 8;
+    border-top: 1px solid #ced8c9;
+    box-shadow: 0 -5px 18px #2221;
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+  }
+  .customerNav button,
+  .guestNav button {
+    flex: 1 0 auto;
+    font-size: 14px;
+    min-height: 48px;
+  }
+  .guestNav button:last-child {
+    background: #225a40;
+    color: white;
+  }
+  .entry:has(.browse) main {
+    padding-top: 0;
+  }
+  .browse > p {
+    font-size: 14px;
+  }
+  .browse .mode {
+    margin: 8px 0;
+    padding: 6px 10px;
+  }
+  .tools {
+    flex-wrap: wrap;
+  }
+  .tools input {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .tools select {
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+  .categories {
+    flex-wrap: nowrap;
+    overflow: auto;
+    margin: 10px 0;
+  }
+  .categories button {
+    flex: none;
+  }
+  .sunsetRow {
+    padding: 10px;
+  }
+  .customerNav ~ fieldset {
+    padding-bottom: 55px;
+  }
+  .shelves {
+    padding-bottom: 55px;
+  }
+}

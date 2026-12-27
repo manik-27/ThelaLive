@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import "@/ui/market.css";
+import "@/ui/entry.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
   title: "ThelaLive · Neighbourhood market",
   description:
     "Discover local street vendors and reserve fresh produce for pickup.",

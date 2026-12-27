@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 process.env.THELA_TEST_PASSWORD ??= crypto.randomUUID();
+process.env.THELA_TEST_MAIL ??= mkdtempSync(path.join(tmpdir(), "thela-mail-"));
 export default defineConfig({
   testDir: "./tests/browser",
   workers: 1,
@@ -19,6 +20,8 @@ export default defineConfig({
         ? {}
         : {
             THELA_DATABASE_URL: "",
+            BREVO_API_KEY: "",
+            THELA_MAIL_FROM: "",
             THELA_DATA_DIR: mkdtempSync(path.join(tmpdir(), "thela-e2e-")),
           },
   },

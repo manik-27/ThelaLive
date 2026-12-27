@@ -51,6 +51,13 @@ async function open() {
         );
         await tx.exec("insert into migrations values(3)");
       }
+      if (
+        !(await tx.query("select version from migrations where version=4")).rows
+          .length
+      ) {
+        await tx.exec(await readFile(path.resolve("db/004-email.sql"), "utf8"));
+        await tx.exec("insert into migrations values(4)");
+      }
     });
     return db;
   } catch (error) {

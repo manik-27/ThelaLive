@@ -1,6 +1,7 @@
 export type Role = "customer" | "vendor" | "admin";
 export type Actor = {
   email?: string;
+  email_verified?: boolean;
   id: string;
   name: string;
   role: Role;

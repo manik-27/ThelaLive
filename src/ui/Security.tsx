@@ -38,9 +38,7 @@ export function Security({
   const reset = email === undefined;
   return (
     <section className="panel">
-      <h2>
-        {reset ? "Recover account" : "Account security"}
-      </h2>
+      <h2>{reset ? "Recover account" : "Account security"}</h2>
       {reset ? (
         <p>
           Use your sign-in email and one saved code. Recovery signs out all
@@ -51,8 +49,8 @@ export function Security({
         <>
           <p>
             Signed in as <b>{email}</b>. Leave either new field blank to keep
-            its current value. Your email is a sign-in ID. Recovery uses saved
-            codes.
+            its current value. Verify a changed address here after signing back
+            in. You can also recover with saved codes.
           </p>
           <p>
             Both actions sign out all devices and replace your recovery codes.

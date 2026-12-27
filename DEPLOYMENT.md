@@ -33,3 +33,13 @@ The live deployment uses a personal, noncommercial Vercel Hobby project and Neon
 Configure THELA_DATABASE_URL as a server-only production environment variable with the pooled Neon connection string. Keep THELA_DATA_DIR unset. The PostgreSQL client verifies TLS certificates for remote hosts. Initial startup obtains a transactional advisory lock and runs outstanding SQL migrations. Missing hosted configuration fails closed on Vercel. Keep test and production environments separate. The GitHub Pages demo has its own database in browser memory.
 
 Run `npm run test:postgres` to exercise independent PostgreSQL connections and `npx tsx tests/postgres-browser.ts` after the Next build to test all three roles against a disposable PostgreSQL cluster. Each uses its own local database. Production verification used temporary accounts and a separate connection for readback. See TEST_REPORT.md.
+
+## Transactional email release
+
+Use [Brevo Free](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans) only. The account allowance is 300 emails per day, shared with other uses. The app limits attempts to 240 per 24-hour window. No card or paid upgrade. Confirm transactional sending is enabled before release.
+
+1. [Verify the sender](https://help.brevo.com/hc/en-us/articles/208836149-Create-a-new-sender-From-name-and-From-email) with display name ThelaLive and a mailbox you control. Use the code inside Brevo.
+2. [Generate a dedicated API key](https://help.brevo.com/hc/en-us/articles/209467485-Create-and-manage-your-API-keys) and paste directly into the Vercel project as BREVO_API_KEY. Set THELA_MAIL_FROM to the verified address alone. Mark both Sensitive, Production only. Keep credentials and email links out of source, logs and chat.
+3. Deploy a new production build. The first API connection applies migration 004 transactionally under the existing migration lock. Existing accounts start unverified. The canonical link origin is https://thelalive.vercel.app/. The standalone demo uses local data only.
+4. Use only approved inboxes and isolated accounts for live testing. For each role, verify via Profile with the current password, request a reset via Recover account, confirm sign-in with the replacement password and check old links and sessions fail. Replace recovery codes after resetting and store privately. Avoid changing the operator account during testing.
+5. If delivery fails, check Brevo transactional activity and sender approval. Restore the previous deployment if necessary. Keep the additive schema and recovery-code fallback. Never report a generic reset response as proof of delivery.

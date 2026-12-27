@@ -21,7 +21,9 @@ Open [the local marketplace](http://127.0.0.1:3000) to create a customer or vend
 
 Sign in and choose **Profile → Account security**. Enter the current password and confirm each new value. Leave both fields for an unchanged value empty. Select **Update credentials** or, with all new values empty, **Generate recovery codes only**. Either action signs out every device and replaces previous recovery codes. Store the four codes privately before leaving the screen. Update your password manager separately.
 
-To reset a forgotten password, choose **Recover account** on the sign-in screen. Enter the current sign-in email, one unused recovery code and the new password twice. A successful reset invalidates the full set and signs out all devices. Sign back in and generate a new set. Codes expire after 365 days. Email serves as a sign-in identifier. Recovery requires advance enrollment and possession of a code.
+For all three roles, open **Profile → Send verification link** if your address is unverified. Open the link within 15 minutes and enter your current password on https://thelalive.vercel.app/. Verify again after changing your email.
+
+For a forgotten password, choose **Recover account → Email reset link** and use your verified address. The single-use link lasts 15 minutes. If email is unavailable or your address is unverified, use the recovery form with your sign-in email, a saved code and the new password twice. Codes expire after 365 days. Either reset signs out every device and invalidates the old codes. Sign back in and generate fresh codes.
 
 ## Explore without registration
 
@@ -51,3 +53,11 @@ Open [the independent demo](http://127.0.0.1:8080/). Serve its directory over HT
 | `docs/screenshots` | Review images generated from the demo |
 
 Start a review with [REVIEW_PACKET.md](REVIEW_PACKET.md). See [deployment](DEPLOYMENT.md), [technical decisions](TECHNICAL_DECISIONS.md), [product specification](PRODUCT_SPECIFICATION.md), [test report](TEST_REPORT.md) and [limitations](KNOWN_LIMITATIONS.md).
+
+## Market entry and installation
+
+Choose Customer, Vendor or Admin before sign-in. Only customers and vendors can register. Vendors still need review. Administrators are provisioned by the owner. Verify your email in Profile before requesting visits or reserving. Continue as guest opens the public catalog. A live item can carry its name through sign-in for a fresh search. It never reserves automatically.
+
+The sample market has 10 fictional stalls and 25 illustrated products. It uses a fixed 8 pm IST price scenario. Open Vendor map to play or pause illustrative routes. The independent demo also offers this read-only preview from Market. Return to its separate fictional scenario to practice holds and approvals. No sample records are written to the hosted database.
+
+Choose Install ThelaLive app for the browser prompt or device instructions. After a successful service worker installation, reopening the homepage offline shows a saved sample catalog only. Rebuild it with `npx tsx scripts/offline.ts` after changing sample inventory and bump the cache version in public/market-sw.js. Authentication, orders and live stock require connectivity.

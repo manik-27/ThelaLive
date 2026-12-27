@@ -1,3 +1,4 @@
+import { Basket } from "./Insights";
 import type { Snapshot, Product } from "../market/model";
 import { basketMatches, type Point } from "../market/rules";
 import { field, type Actions } from "./fields";
@@ -35,6 +36,7 @@ export default function Walking({
         ])}
       </details>
       <h2>Basket Agent</h2>
+      <Basket data={data} price={price} />
       <p>
         Available shopping-list matches in the next 200 m, within 80 m either
         side. Ranked by zero detour, price and distance.

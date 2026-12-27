@@ -6,9 +6,9 @@ Run from the repository root using Node 26.15.0 and npm 11.21.3. Chrome must be 
 | --- | --- |
 | `npm run typecheck` | Passed |
 | `npm run lint` | Passed with two Next image optimization advisories for small inline image previews shared by the standalone React app |
-| `npm test` | 12 reported passes, including the PostgreSQL suite and its five subtests |
+| `npm test` | 18 passed, including verification and recovery tests for each role |
 | `npm run build` | Built the standalone demo, statically rendered the public entry and compiled the dynamic market API |
-| `npm run test:e2e` | Four Chrome journeys passed |
+| `npm run test:e2e` | 10 Chrome journeys passed, including three local email link journeys |
 | `npm audit` | Zero advisories reported at review time |
 
 ## Coverage
@@ -47,3 +47,21 @@ A temporary administrator completed the public Chrome journey at mobile width. T
 Chrome on the public site verified both customer and vendor profiles at 390 px. Each journey rejected an incorrect current password, changed email and password, signed in with the new credentials, recovered using a saved code, rejected replay, signed back in and generated fresh codes. Neon readback showed four new fingerprints and zero active sessions per account after reissue. The customer's saved item and the vendor's approved status persisted. The temporary accounts and related records were removed.
 
 Local integration and Chrome tests passed for all three roles. Integration coverage includes disabled accounts, duplicate emails, cross-account code misuse, concurrent recovery attempts and expiry. The separate public demo opened with API requests blocked.
+
+## Email release checks
+
+Native PostgreSQL passed six checks including migration over existing demo accounts. Local tests cover both link expiries, wrong owner and password, replay and concurrent redemption, other outstanding links, old sessions and codes, email changes, failed send cleanup and fallback recovery. The browser suite used local test links captured in a temporary directory with Brevo disabled. It exercised both forms, fragment removal and subsequent sign-in for each role. The independent demo passed with the backend blocked. These results do not establish production inbox delivery.
+
+## Production email verification and recovery
+
+Vercel production build thelalive-o6cmn9ed5 deployed from 63925be. Confirmed migration versions 1 through 4 on Neon. Tested three temporary accounts using distinct aliases of one authorized Gmail inbox. All three verification and three reset emails reached the inbox. Opened each canonical link in Chrome, confirmed removal of the secret from the address bar and observed success. Verified role and email status through the live API.
+
+For each role the old session returned 401, old password 403 and new password 200. New recovery codes worked, reuse returned 403 and subsequent login succeeded. Removed the three test accounts and verified zero matching accounts remained. The administrator count returned to baseline. The public GitHub Pages demo displayed Market, Inventory and Desk with zero API requests. These checks cover one Gmail mailbox and do not establish delivery to other providers.
+
+## Marketplace upgrade
+
+Local application suite passed 19 tests. Native PostgreSQL passed 7 tests, including the public projection and 16 contenders for the last stock. Guest tests reject anonymous holds, unverified holds, admin self-registration and wrong-role sign-in. Twelve concurrent guest catalog requests ran only against a temporary local database. The browser preview at 390 and 1280 pixels had no horizontal document overflow. Verified 25 decoded illustrations, nine sample discounts, ten map buttons, vendor details and the offline sample document. The demo preview ran with API access blocked. Chrome exercised the basket, countdown, analytics filters and role changes. Lint retained two existing image optimization warnings. Production builds and type checking passed.
+
+### Released build 9e6cf01
+
+All 13 Chrome tests passed locally. Vercel deployment thelalive-ey60jsi4h served the role chooser at https://thelalive.vercel.app/. Public Chrome checks opened the guest catalog at mobile and desktop widths. Live inventory returned zero listings. The sample view had 25 decoded illustrations, nine deal listings and ten marker controls. Vendor selection, manifest and an offline navigation passed. GitHub Pages revision 73f6daf served the same illustrated preview at https://manik-27.github.io/ThelaLive/. Its three role views and vendor/admin analytics worked with API requests blocked and zero API calls observed. No new hosted accounts, email sends, real orders or load testing were needed for this release. Credential and link regressions used isolated local fixtures.

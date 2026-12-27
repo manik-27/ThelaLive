@@ -28,11 +28,12 @@ for (const role of ["customer", "vendor", "admin"])
       await fill("Confirm new password", password);
     };
     await page.goto("/");
+    await click(role[0].toUpperCase() + role.slice(1));
     if (role === "admin") await login(initialEmail, original);
     else {
-      await click("Create account");
+      await click("Create new account");
       await fill("Name", "Security check");
-      await page.getByLabel("Account type").selectOption(role);
+
       await fill("Email", initialEmail);
       await fill("Password", original);
       await click("Create account");

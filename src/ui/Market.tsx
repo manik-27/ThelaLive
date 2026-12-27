@@ -1,3 +1,4 @@
+import Browse from "./Browse";
 import type { Snapshot, Product } from "../market/model";
 import Radar from "./Radar";
 import { useState } from "react";
@@ -5,22 +6,56 @@ import { dayIST, distance, sunset, type Point } from "../market/rules";
 import { number, field, type Actions } from "./fields";
 export default function Market({
   data,
+  demo,
+  intent,
   frm,
   pos,
   location,
   t,
   price,
-}: { data: Snapshot } & Pick<Actions, "frm"> & {
+}: { data: Snapshot; demo?: boolean; intent?: string } & Pick<
+  Actions,
+  "frm"
+> & {
     pos?: Point;
     location: () => void;
     t: (s: string) => string;
     price: (p: Product) => number;
   }) {
-  const [search, query] = useState(""),
+  const [search, query] = useState(intent || ""),
     [filter, setFilter] = useState("All");
+  const [preview, change] = useState<boolean>();
+  const empty = !data.products.some(
+    (p) => p.stock > 0 && p.fresh_until >= dayIST(data.now),
+  );
+  if (preview ?? (!demo && empty))
+    return <Browse standalone={demo} live={[]} close={() => change(false)} />;
   return (
     <>
-      <div className="controls">
+      <div className="marketTop">
+        <b>
+          {demo
+            ? "Pattanagere · Simulated pickup"
+            : pos
+              ? "Nearest vendors first"
+              : "Local pickup"}
+        </b>
+        {demo && (
+          <button onClick={() => change(true)}>Explore sample market</button>
+        )}
+        {!demo && (
+          <>
+            <button onClick={() => change(true)}>Explore sample market</button>
+            {empty && <p>No live stock listed yet.</p>}
+            {!data.me.email_verified && (
+              <p>
+                Verify your email under Profile to reserve or request visits.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      <div className="controls shopperSearch">
         <label>
           {t("Search")}
           <input
@@ -39,6 +74,17 @@ export default function Market({
           </select>
         </label>
         <button onClick={() => location()}>Find nearby vendors</button>
+      </div>
+      <div className="chips">
+        {["All", "cart", "shop", "Sunset Deals"].map((f) => (
+          <button
+            key={f}
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+          >
+            {f === "cart" ? "Carts" : f === "shop" ? "Shops" : f}
+          </button>
+        ))}
       </div>
       <Radar data={data} />
       <div className="grid">
@@ -94,6 +140,21 @@ export default function Market({
                 </p>
                 {goods.map((p) => (
                   <article key={p.id}>
+                    {demo &&
+                      !p.picture &&
+                      ["Tomatoes", "Coriander"].includes(p.name) && (
+                        <div
+                          className="produceThumb"
+                          role="img"
+                          aria-label={p.name + " illustration"}
+                          style={{
+                            backgroundImage:
+                              "url(./produce/" +
+                              (p.name === "Tomatoes" ? 0 : 11) +
+                              ".webp)",
+                          }}
+                        />
+                      )}
                     {p.picture && (
                       <img className="picture" src={p.picture} alt={p.name} />
                     )}
@@ -106,7 +167,8 @@ export default function Market({
                       {p.stock} available · Fresh until{" "}
                       {String(p.fresh_until).slice(0, 10)}
                     </p>
-                    {p.stock > 0 &&
+                    {(demo || data.me.email_verified) &&
+                      p.stock > 0 &&
                       p.fresh_until >= dayIST(data.now) &&
                       frm(
                         "hold",

@@ -1,7 +1,8 @@
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { cp, copyFile, mkdir } from "node:fs/promises";
 const out = "public/demo";
 await mkdir(out, { recursive: true });
+await cp("public/produce", out + "/produce", { recursive: true });
 await build({
   entryPoints: { app: "demo/app.tsx" },
   outdir: out,
@@ -20,6 +21,8 @@ for (const [src, dest] of [
   ["demo/index.html", "index.html"],
   ["db/001-market.sql", "schema.sql"],
   ["db/002-preferences.sql", "preferences.sql"],
+  ["db/003-recovery.sql", "recovery.sql"],
+  ["db/004-email.sql", "email.sql"],
   ["demo/seed.sql", "seed.sql"],
   ...["pglite.wasm", "initdb.wasm", "pglite.data"].map((n) => [
     "node_modules/@electric-sql/pglite/dist/" + n,

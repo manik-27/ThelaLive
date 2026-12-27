@@ -33,3 +33,13 @@ Market notifications persist in the database. Optional push uses a session-bound
 ## Original references
 
 The team guide dated 23 November 2026 credits Shrestha Chandra and the ThelaLive prototype team. The guide's walking rules, roles, timing and approved-agent flow informed this implementation. The APK archive contained Compose metadata and Android bytecode. Device-level visual parity remains unverified. The web implementation uses original styling and code. The Android app could adopt an authenticated HTTP repository and the same versioned business contracts in a future integration.
+
+## Public browsing and sample boundaries
+
+GET /api/market?view=catalog selects up to 200 fresh, in-stock listings from approved, online, enabled vendors. Vendor display name, area and category are public. Locations are rounded to 0.001 degrees. Cart points older than two minutes are marked last known and excluded after 30 minutes. Guest inventory refreshes every 30 seconds. No session, buyer, address, contact or complaint data is included. Existing authenticated order transactions recheck stock and use conditional decrements. Email verification is checked on the server for holds and visits.
+
+The cart artwork, installation icons and 25 produce illustrations were generated for ThelaLive and packaged locally. Prices, stops and motion in src/ui/sample.ts and Browse.tsx are fictional, loosely inspired by Bengaluru. The 8 pm scenario uses sample discounts and static straight-line distances from a sample starting point. Animated markers illustrate motion, not routing or real GPS. MapLibre uses attributed OpenStreetMap tiles on demand with an accessible vendor list when tiles or WebGL fail. No tile prefetch or offline tile caching. See https://operations.osmfoundation.org/policies/tiles/ for shared tile service limitations.
+
+The service worker caches only a fixed public offline document and local sample illustrations. It never stores API traffic, sign-in documents, credentials, maps or orders. The install control uses the native prompt when offered. Installation depends on the browser and OS. No store distribution or paid service is involved.
+
+The nearby basket compares matching names and units within 1 km of the saved start. It is a per-item comparison, not an optimized travel itinerary. Pickup status refreshes with authenticated snapshots every ten seconds. The countdown is advisory and the server decides expiry. Analytics report completed pickup values and unsold units dated today or earlier. These are stock-risk indicators, not measured waste reduction or payment settlement.

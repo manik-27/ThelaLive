@@ -37,10 +37,12 @@ export async function authenticate(db: Database, action: string, f: Fields) {
   await limit(db, "auth-global", 100, 600000);
   await limit(db, "auth:" + (await digest(email)), 12, 600000);
   const stored = (
-    await db.query<{ id: string; password: string; disabled: boolean }>(
-      "select id,password,disabled from users where email=$1",
-      [email],
-    )
+    await db.query<{
+      id: string;
+      password: string;
+      role: string;
+      disabled: boolean;
+    }>("select id,password,role,disabled from users where email=$1", [email])
   ).rows[0];
   const salt =
     action === "login" && stored
@@ -62,6 +64,7 @@ export async function authenticate(db: Database, action: string, f: Fields) {
       requireThat(
         stored &&
           !stored.disabled &&
+          (!f.role || f.role === stored.role) &&
           timingSafeEqual(
             key,
             Buffer.from(stored.password.split(":")[1], "hex"),
@@ -88,7 +91,7 @@ export async function authenticate(db: Database, action: string, f: Fields) {
 export async function actor(tx: Transaction, token: string) {
   const u = (
     await tx.query<Actor>(
-      "select u.id,u.name,u.role,u.address,u.email from users u join sessions s on s.owner=u.id where s.token=$1 and s.expires>$2 and not u.disabled",
+      "select u.id,u.name,u.role,u.address,u.email,u.email_verified from users u join sessions s on s.owner=u.id where s.token=$1 and s.expires>$2 and not u.disabled",
       [await digest(token), Date.now()],
     )
   ).rows[0];

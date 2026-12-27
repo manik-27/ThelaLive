@@ -1,3 +1,4 @@
+import { catalog } from "../src/market/catalog";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -40,7 +41,14 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
   const execute = (sql: string) => db.transaction((tx) => tx.exec(sql));
   await execute(await readFile("db/001-market.sql", "utf8"));
   await execute(await readFile("db/002-preferences.sql", "utf8"));
+  await execute(await readFile("db/003-recovery.sql", "utf8"));
   await execute(await readFile("demo/seed.sql", "utf8"));
+  await execute(await readFile("db/004-email.sql", "utf8"));
+  assert.equal(
+    (await db.query("select id from users where not email_verified")).rows
+      .length,
+    4,
+  );
   const users = (await db.query<Actor>("select * from users order by id")).rows,
     [buyer, vendor, admin, other] = users;
   const now = Date.parse("2026-12-25T19:45:00+05:30");
@@ -74,11 +82,21 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
       }),
     );
   });
+  await t.test("public listings and account isolation", async () => {
+    const listings = await catalog(db, now);
+    assert.equal(listings.length, 3);
+    assert.equal(listings.find((x) => x.id === 1)?.discount, 35);
+    assert.ok(
+      listings.every((x) => !("email" in x || "address" in x || "vendor" in x)),
+    );
+    await db.query("update users set disabled=true where id=$1", [vendor.id]);
+    assert.equal((await catalog(db, now)).length, 1);
+    await db.query("update users set disabled=false where id=$1", [vendor.id]);
+  });
   await t.test("concurrent last stock and cancellation", async () => {
-    const result = await Promise.allSettled([
-      act(buyer, "hold", { id: 1, qty: 14 }),
-      act(buyer, "hold", { id: 1, qty: 14 }),
-    ]);
+    const result = await Promise.allSettled(
+      Array.from({ length: 16 }, () => act(buyer, "hold", { id: 1, qty: 14 })),
+    );
     assert.equal(result.filter((r) => r.status === "fulfilled").length, 1);
     const h = (await state(buyer)).holds[0];
     await assert.rejects(act(other, "reject", { id: h.id }));

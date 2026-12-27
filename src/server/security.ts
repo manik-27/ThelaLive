@@ -7,11 +7,12 @@ import { digest, requireThat, Rejected } from "../market/service";
 
 const password = z.string().min(12).max(128);
 const email = z.email().max(254).toLowerCase();
-async function encode(value: string) {
+export async function encode(value: string) {
   const salt = randomBytes(16).toString("hex");
   return salt + ":" + (await derive(value, salt)).toString("hex");
 }
-async function revoke(tx: Transaction, id: string, detail: string) {
+export async function revoke(tx: Transaction, id: string, detail: string) {
+  await tx.query("delete from email_links where owner=$1",[id]);
   await tx.query("delete from sessions where owner=$1", [id]);
   await tx.query("delete from recovery_codes where owner=$1", [id]);
   await tx.query("insert into audit(actor,detail,stamp) values($1,$2,$3)", [

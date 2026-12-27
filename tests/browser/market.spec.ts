@@ -66,7 +66,7 @@ test("live registration, private list persistence and logout", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Create new account" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Test shopper");
   await page.getByLabel("Email").fill(crypto.randomUUID() + "@example.invalid");
   await page.getByLabel("Password").fill(crypto.randomUUID());
