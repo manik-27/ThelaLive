@@ -1,0 +1,13 @@
+alter table offers add column pickup integer unique references holds(id);
+create table needs(id serial primary key,owner uuid not null references users on delete cascade,name text not null,unit text not null,qty int not null check(qty>0),lat float8 not null,lng float8 not null,label text not null,day text not null,unique(owner,name,unit));
+create table crossings(need int references needs on delete cascade,vendor uuid references vendors,inside boolean not null,stamp bigint not null,primary key(need,vendor));
+alter table cases add column pickup int references holds(id);
+create unique index unique_pickup_report on cases(pickup,kind);
+alter table reviews add column behaviour text;
+alter table reviews add column matched text;
+alter table reviews add column quality text;
+alter table reviews add column comments text;
+alter table needs add column plan_area text;
+alter table holds add column sale_area text;
+create index needs_by_area on needs(day,plan_area,name,unit);
+create index hold_group on holds(buyer,digest);
