@@ -175,7 +175,7 @@
   overflow-wrap: anywhere;
   padding: 16px;
 }
-.shelves article div {
+.shelves article div[role="img"] {
   height: 148px;
   background: center/contain no-repeat;
   margin: 8px;
@@ -274,7 +274,7 @@
   .shelves article {
     padding: 10px;
   }
-  .shelves article div {
+  .shelves article div[role="img"] {
     height: 110px;
   }
   .mode {
@@ -490,4 +490,246 @@
   .shelves {
     padding-bottom: 55px;
   }
+}
+header .brandHome,
+header .brandHome:hover,
+button.return {
+  padding: 0;
+  background: transparent;
+  color: #19523b;
+  text-decoration: none;
+}
+button.return {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cartBar {
+  position: sticky;
+  top: 6px;
+  display: block;
+  z-index: 6;
+  margin: 8px 0 12px auto;
+  border-radius: 14px;
+  background: #164c36;
+  box-shadow: 0 3px 12px #16392724;
+  padding: 12px 20px;
+}
+.checkout {
+  max-width: 680px;
+  margin: auto;
+}
+.checkout article,
+.practice {
+  border-radius: 16px;
+  background: white;
+}
+.practice {
+  border-left: 6px solid #aa5529;
+}
+.addItem,
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  border: 1px solid #1e6045;
+  max-width: 240px;
+  width: 100%;
+  margin: 8px 0;
+}
+.addItem {
+  padding: 8px 5px;
+}
+.step {
+  justify-content: space-between;
+  background: #eef5ec;
+}
+.step button {
+  min-width: 44px;
+  padding: 6px;
+  font-size: 21px;
+  border-radius: 10px;
+}
+.checkout .step {
+  max-width: 145px;
+}
+.checkout .row {
+  align-items: center;
+  gap: 22px;
+}
+.shelves article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.shelves .stall {
+  margin-top: auto;
+  text-align: left;
+}
+.shelves .addItem {
+  font-size: 14px;
+}
+.panel[data-stall] .step,
+.panel[data-stall] .addItem {
+  clear: both;
+}
+.panel[data-stall] article form {
+  margin-top: 12px;
+}
+.mode {
+  top: 0;
+}
+main:has(.cartBar) .mode {
+  top: 60px;
+}
+@media (max-width: 760px) {
+  .cartBar {
+    width: 100%;
+    top: 4px;
+    margin: 4px 0;
+  }
+  .customerNav button {
+    padding: 6px 11px;
+  }
+  .customerNav ~ fieldset {
+    padding-bottom: 100px;
+  }
+  .checkout article {
+    margin: 12px 0;
+  }
+}
+button.stallTitle,
+button.itemTitle {
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: bold;
+  text-align: left;
+  padding: 0;
+  min-height: 36px;
+}
+button.itemTitle:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 50%;
+  cursor: pointer;
+}
+.shelves article .stall,
+.shelves article .step,
+.shelves article .addItem {
+  position: relative;
+}
+.checkout .row {
+  align-items: center;
+}
+.checkout article .return {
+  min-width: 64px;
+}
+.checkout h2 {
+  margin-top: 16px;
+}
+.checkout button:not(.return) {
+  border-radius: 12px;
+}
+.guide,
+.fulfil,
+.vendorGroup {
+  background: white;
+  padding: 16px;
+  margin: 12px 0;
+  border-radius: 15px;
+  border: 1px solid #d4decf;
+}
+.guide ol {
+  padding-left: 20px;
+}
+.guide button:first-child {
+  float: right;
+  background: white;
+  color: #245537;
+}
+.guide li {
+  margin: 5px 0;
+}
+.guide h2 {
+  font-size: 22px;
+}
+.practice .return {
+  margin-left: 12px;
+}
+nav.shopNav {
+  display: flex;
+  gap: 4px;
+  justify-content: space-around;
+}
+nav.shopNav button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 48px;
+  color: #234831;
+  background: #fff;
+  border: 1px solid #dde5da;
+}
+nav.shopNav button[aria-current],
+nav.shopNav button:hover {
+  background: #174832;
+  color: #fff;
+}
+nav.shopNav button span {
+  background: #ffca73;
+  color: #352811;
+  font-size: 12px;
+  border-radius: 12px;
+  padding: 2px 6px;
+}
+.planner {
+  padding: 16px;
+  border-radius: 18px;
+  background: #f0f6ea;
+  margin: 12px 0 22px;
+}
+.sku {
+  padding: 14px 0;
+  border-top: 1px solid #c7dac1;
+}
+@media (max-width: 760px) {
+  nav.shopNav button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px 1px;
+    font-size: 13px;
+  }
+  nav.shopNav button span {
+    position: absolute;
+    top: 1px;
+    left: 60%;
+  }
+  nav.shopNav + nav {
+    gap: 6px;
+  }
+  nav.shopNav + nav button {
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+}
+.guestPrompt {
+  position: fixed;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 440px);
+  padding: 1rem;
+  background: white;
+  box-shadow: 0 6px 40px #14231938;
+  border-radius: 18px;
+  z-index: 10;
+}
+.guestPrompt button {
+  margin: 6px;
 }

@@ -22,6 +22,7 @@ for (const [src, dest] of [
   ["db/001-market.sql", "schema.sql"],
   ["db/002-preferences.sql", "preferences.sql"],
   ["db/003-recovery.sql", "recovery.sql"],
+  ["db/005-needs.sql", "needs.sql"],
   ["db/004-email.sql", "email.sql"],
   ["demo/seed.sql", "seed.sql"],
   ...["pglite.wasm", "initdb.wasm", "pglite.data"].map((n) => [

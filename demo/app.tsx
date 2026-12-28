@@ -2,6 +2,7 @@ import "../src/ui/diagram.css";
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PGlite } from "@electric-sql/pglite";
+import { examples } from "./history";
 import Workspace from "../src/ui/Workspace";
 import type { Actor, Repository, Role } from "../src/market/model";
 import { snapshot, expire, command } from "../src/market/service";
@@ -27,6 +28,7 @@ async function init() {
   await db.exec(await load("./preferences.sql"));
   await db.exec(await load("./recovery.sql"));
   await db.exec(await load("./email.sql"));
+  await db.exec(await load("./needs.sql"));
   await db.exec(await load("./seed.sql"));
   await db.transaction(async (tx) => {
     const buyer = (
@@ -38,6 +40,7 @@ async function init() {
     await command(tx, buyer, "hold", { id: 2, qty: 1 }, now());
   });
 }
+const demoCodes: Record<number, string> = {};
 function Demo() {
   const [role, setRole] = useState<Role>("customer");
   const repo = useMemo<Repository>(() => {
@@ -58,21 +61,28 @@ function Demo() {
             "update vendors set lat=$1,ping=$2 where kind='cart' and online",
             [12.922 + 0.00015 * Math.sin((Date.now() - start) / 20000), t],
           );
-          return snapshot(tx, me, t);
+          const result = await snapshot(tx, me, t);
+          if (me.role === "vendor") result.sales.push(...examples(t));
+          return result;
         });
       },
       act: async (a, f) => {
         const me = await who();
-        return db.transaction(async (tx) => {
+        const message = await db.transaction(async (tx) => {
           await expire(tx, now());
           return command(tx, me, a, f, now());
         });
+        if (a === "checkout" && role === "customer")
+          for (const line of JSON.parse(message))
+            demoCodes[line.id] = line.code;
+        return message;
       },
     };
   }, [role]);
   return (
     <Workspace
       key={role}
+      demoCodes={role === "customer" ? demoCodes : undefined}
       repo={repo}
       demo
       tools={

@@ -26,11 +26,13 @@ test("standalone demo with live API blocked, three roles and reset", async ({
   await page
     .locator("section.panel")
     .filter({ has: page.getByRole("heading", { name: "Rose Street Greens" }) })
-    .getByRole("button", { name: "Reserve for 15 minutes" })
+    .getByRole("button", { name: "Add to Cart" })
     .first()
     .click();
-  await expect(page.getByRole("status")).toContainText("Pickup code");
-  const code = (await page.getByRole("status").innerText()).split(" ")[2];
+  await page.locator(".cartBar").click();
+  await page.getByRole("button", { name: /Confirm simulated pickup/ }).click();
+  const code = await page.locator(".notice code").innerText();
+  await expect(page.getByText(/Simulated.*left/).first()).toBeVisible();
   await page.getByLabel("Demo role").selectOption("vendor");
   await expect(
     page.getByRole("heading", { name: "Inventory", exact: true }),
@@ -116,15 +118,15 @@ test("static artifact on its own origin, localized hold and map controls", async
   ).toBeVisible();
   await page.getByLabel("Language").selectOption("1");
   await expect(
-    page.getByRole("button", { name: "15 मिनट के लिए रोकें" }).first(),
+    page.getByRole("button", { name: "कार्ट में जोड़ें" }).first(),
   ).toBeVisible();
   await page.getByLabel("Language").selectOption("2");
   await expect(
-    page.getByRole("button", { name: "15 ನಿಮಿಷ ಕಾಯ್ದಿರಿಸಿ" }).first(),
+    page.getByRole("button", { name: "ಕಾರ್ಟ್‌ಗೆ ಸೇರಿಸಿ" }).first(),
   ).toBeVisible();
   await page.getByLabel("Language").selectOption("3");
   await expect(
-    page.getByRole("button", { name: "15 நிமிடங்கள் முன்பதிவு செய்யவும்" }).first(),
+    page.getByRole("button", { name: "கூடையில் சேர்" }).first(),
   ).toBeVisible();
   await page.locator("summary").filter({ hasText: "Radar map" }).click();
   await expect(page.locator(".map canvas")).toBeVisible();

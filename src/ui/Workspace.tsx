@@ -8,6 +8,10 @@ import { useLocale } from "./locale";
 import Push from "./Push";
 import { field, number, select, upload } from "./fields";
 
+import { ShopNav } from "./ShopNav";
+import { useShopping } from "./Cart";
+import Needs from "./Needs";
+import Guide from "./Guide";
 import Market from "./Market";
 import Walking from "./Walking";
 import { Insights, Pickup } from "./Insights";
@@ -15,7 +19,9 @@ import Inventory from "./Inventory";
 type Props = {
   repo: Repository;
   demo?: boolean;
+  demoCodes?: Record<number, string>;
   intent?: string;
+  initialPractice?: boolean;
   security?: (email: string, verified: boolean) => React.ReactNode;
   tools?: React.ReactNode;
   exit?: () => void;
@@ -23,7 +29,9 @@ type Props = {
 export default function Workspace({
   repo,
   demo,
+  demoCodes,
   intent,
+  initialPractice,
   tools,
   exit,
   security,
@@ -39,6 +47,7 @@ export default function Workspace({
     document.documentElement.lang = ["en", "hi", "kn", "ta"][locale];
   }, [locale]);
 
+  const account = useRef<string | undefined>(undefined);
   const watch = useRef<number | undefined>(undefined),
     inFlight = useRef(false);
   const t = (key: string) => translate(key, locale);
@@ -48,6 +57,11 @@ export default function Workspace({
       try {
         const s = await repo.read();
         if (active) {
+          if (account.current && account.current !== s.me.id) {
+            window.location.reload();
+            return;
+          }
+          account.current = s.me.id;
           setData(s);
           setIssue("");
         }
@@ -133,8 +147,10 @@ export default function Workspace({
           ]
         : [
             "Market",
-            "Walking",
+            "Cart",
             "Pickups",
+            "Walking",
+            "Needs",
             "Requests",
             "Cases",
             "Profile",
@@ -152,11 +168,56 @@ export default function Workspace({
     p.discount <= (data.vendors.find((v) => v.id === p.vendor)?.cap ?? 0)
       ? Math.round((p.price * (100 - p.discount)) / 100)
       : p.price;
+  const lastScroll = useRef(0);
+  function go(next: string) {
+    if (next === "Cart" && current === "Market")
+      lastScroll.current = window.scrollY;
+    if (next === "Market" && current === "Cart")
+      requestAnimationFrame(() => window.scrollTo(0, lastScroll.current));
+    setTab(next);
+    setMsg("");
+    window.scrollTo(0, 0);
+  }
+  const [searching, searchMode] = useState(false);
+  const [home, resetHome] = useState(0);
+  const shop = useShopping(
+    data,
+    repo,
+    !!demo,
+    price,
+    go,
+    setData,
+    t,
+    initialPractice,
+    demoCodes,
+  );
   return (
     <>
       <header>
-        <strong>ThelaLive</strong>
-        <small>{demo ? "DEMO · FICTIONAL MARKET" : "LIVE MARKET"}</small>
+        <button
+          className="brandHome"
+          onClick={() => {
+            searchMode(false);
+            lastScroll.current = 0;
+            go(tabs[0]);
+            resetHome((n) => n + 1);
+          }}
+        >
+          <strong>ThelaLive</strong>
+        </button>
+        <small>
+          {demo
+            ? "DEMO · FICTIONAL MARKET"
+            : current === "Pickups" && shop.receipts.length > 0
+              ? data?.holds.length
+                ? "LIVE & SAMPLE PICKUPS"
+                : "SAMPLE PICKUPS"
+              : me?.role === "customer" &&
+                  shop.simulated &&
+                  ["Cart", "Market"].includes(current)
+                ? "SAMPLE MARKET"
+                : "LIVE MARKET"}
+        </small>
         {tools}
         <label className="switch">
           Language
@@ -183,46 +244,89 @@ export default function Workspace({
               {me.role} / {me.name}
             </p>
             <h1>{t(current)}</h1>
-            <nav
-              aria-label="Workspace"
-              className={me.role === "customer" ? "customerNav" : undefined}
-            >
-              {tabs.map((s) => (
-                <button
-                  key={s}
-                  className={s === current ? "active" : ""}
-                  onClick={() => {
-                    window.scrollTo(0, 0);
-                    setTab(s);
-                    setMsg("");
-                  }}
-                >
-                  {t(s)}
-                  {s === "Pickups" &&
-                    data.holds.some((h) =>
-                      ["accepted", "held"].includes(h.state),
-                    ) && <span aria-hidden="true" className="dot" />}
-                </button>
-              ))}
+            {me.role === "customer" && (
+              <ShopNav
+                count={shop.count}
+                active={
+                  current === "Market"
+                    ? searching
+                      ? "Search"
+                      : "Home"
+                    : current
+                }
+                t={t}
+                open={(next) => {
+                  searchMode(next === "Search");
+                  if (next === "Home") {
+                    lastScroll.current = 0;
+                    resetHome((n) => n + 1);
+                  }
+                  go(["Search", "Home"].includes(next) ? "Market" : next);
+                }}
+              />
+            )}
+            <nav aria-label="Workspace">
+              {tabs
+                .filter(
+                  (s) =>
+                    me.role !== "customer" ||
+                    !["Market", "Profile", "Cart"].includes(s),
+                )
+                .map((s) => (
+                  <button
+                    key={s}
+                    aria-current={s === current ? "page" : undefined}
+                    className={s === current ? "active" : ""}
+                    onClick={() => {
+                      go(s);
+                    }}
+                  >
+                    {t(s)}
+                    {s === "Pickups" &&
+                      data.holds.some((h) =>
+                        ["accepted", "held"].includes(h.state),
+                      ) && <span aria-hidden="true" className="dot" />}
+                  </button>
+                ))}
             </nav>
+            {me.role === "customer" && current !== "Cart" && shop.bar}
+            {me.role === "customer" && current === "Market" && <Guide />}
+            {me.role === "customer" &&
+              data.notes[0]?.message.startsWith("Nearby") &&
+              current !== "Notifications" && (
+                <p className="notice">{data.notes[0].message}</p>
+              )}
             {msg && (
               <p className="notice" role="status">
                 {msg}
               </p>
             )}
             <fieldset disabled={busy}>
-              {current === "Market" && (
-                <Market
-                  demo={demo}
-                  intent={intent}
-                  data={data}
-                  frm={frm}
-                  pos={pos}
-                  location={location}
-                  t={t}
-                  price={price}
-                />
+              {current === "Needs" && (
+                <Needs data={data} act={act} demo={demo} />
               )}
+              {current === "Cart" && shop.panel}
+              {me.role === "customer" &&
+                ["Cart", "Market"].includes(current) && (
+                  <div hidden={current !== "Market"}>
+                    <Market
+                      key={home}
+                      shop={shop}
+                      demo={demo}
+                      intent={
+                        !home && shop.simulated === initialPractice
+                          ? intent
+                          : undefined
+                      }
+                      data={data}
+                      frm={frm}
+                      pos={pos}
+                      location={location}
+                      t={t}
+                      price={price}
+                    />
+                  </div>
+                )}
               {current === "Walking" && (
                 <Walking
                   data={data}
@@ -237,6 +341,8 @@ export default function Workspace({
               {current === "Analytics" && <Insights data={data} />}
               {current === "Inventory" && (
                 <Inventory
+                  apply={act}
+                  demo={demo}
                   data={data}
                   frm={frm}
                   locale={locale}
@@ -255,73 +361,196 @@ export default function Workspace({
               )}
               {current === "Pickups" && (
                 <>
-                  {!data.holds.length && <p>No reservations yet.</p>}
-                  {data.holds.map((h) => (
-                    <article key={h.id}>
-                      <h3>
-                        #{h.id} · {h.name} × {h.qty}
-                      </h3>
-                      <p>
-                        {h.state} · Items ₹{h.qty * h.price} · Direct payment
-                      </p>
-                      {["held", "accepted"].includes(h.state) && (
-                        <>
+                  {me.role === "customer" && (
+                    <button className="return" onClick={() => go("Market")}>
+                      ← Back to market
+                    </button>
+                  )}
+                  {me.role === "customer" && shop.maps}
+                  {shop.receipts}
+                  {!data.holds.length && !shop.receipts.length && (
+                    <p>No reservations yet.</p>
+                  )}
+                  {data.holds
+                    .filter((h) => h.batch === h.id)
+                    .map((h) => {
+                      const visit = data.offers.find((o) => o.pickup === h.id),
+                        lines = data.holds.filter((l) => l.batch === h.id);
+                      return (
+                        <article key={h.id}>
+                          <h3>
+                            #{h.id} ·{" "}
+                            {lines
+                              .map((l) => l.name + " × " + l.qty)
+                              .join(", ")}
+                          </h3>
                           <p>
-                            Expires{" "}
-                            {new Date(Number(h.expires)).toLocaleTimeString()}
+                            {h.state} · Items ₹
+                            {lines.reduce((n, l) => n + l.qty * l.price, 0)} ·
+                            Direct payment
                           </p>
-                          <Pickup data={data} h={h} demo={demo} />
-                          <div className="controls">
-                            {me.role === "customer"
-                              ? btn("cancel", "Cancel", { id: h.id })
-                              : me.role === "vendor" && (
-                                  <>
-                                    {h.state === "held" &&
-                                      btn("accept", "Accept", { id: h.id })}
-                                    {btn("reject", "Reject", { id: h.id })}
-                                    {h.state === "accepted" &&
-                                      frm(
-                                        "complete",
-                                        "Complete",
-                                        [field("code", "Pickup code")],
-                                        { id: h.id },
-                                      )}
-                                  </>
-                                )}
-                          </div>
-                        </>
-                      )}
-                      {me.role === "customer" && (
-                        <details>
-                          <summary>Pickup feedback</summary>
-                          {h.state === "completed" &&
-                            frm(
-                              "rate",
-                              "Rate vendor",
-                              [
-                                select("stars", "Stars", [
-                                  "5",
-                                  "4",
-                                  "3",
-                                  "2",
-                                  "1",
-                                ]),
-                              ],
-                              { id: h.id },
-                            )}
-                          {frm(
-                            "complaint",
-                            "Submit complaint",
-                            [
-                              field("detail", "What happened?"),
-                              upload("evidence", "Evidence photo"),
-                            ],
-                            { id: h.id },
+                          {visit && (
+                            <p>
+                              Visit · {visit.state} · ₹{visit.amount} fee{" "}
+                              <button onClick={() => go("Requests")}>
+                                Visit details
+                              </button>
+                            </p>
                           )}
-                        </details>
-                      )}
-                    </article>
-                  ))}
+                          {["held", "accepted"].includes(h.state) && (
+                            <>
+                              <p>
+                                Expires{" "}
+                                {new Date(
+                                  Number(h.expires),
+                                ).toLocaleTimeString()}
+                              </p>
+                              {me.role === "customer" && shop.walk(h.vendor)}
+                              <Pickup data={data} h={h} demo={demo}>
+                                {me.role === "customer" && shop.codes[h.id] && (
+                                  <div className="notice">
+                                    <b>
+                                      {demo
+                                        ? "Simulated pickup"
+                                        : "Reserved · Pay at pickup"}
+                                    </b>{" "}
+                                    ·{" "}
+                                    {
+                                      data.vendors.find(
+                                        (v) => v.id === h.vendor,
+                                      )?.name
+                                    }
+                                    <p>
+                                      Pickup code{" "}
+                                      <code>{shop.codes[h.id]}</code>
+                                    </p>
+                                    <small>
+                                      {visit && visit.state !== "arrived"
+                                        ? "Wait for arrival before sharing. "
+                                        : ""}
+                                      Save this code before refreshing or
+                                      leaving.
+                                    </small>
+                                  </div>
+                                )}
+                              </Pickup>
+                              <div className="controls">
+                                {me.role === "customer"
+                                  ? btn("cancel", "Cancel", { id: h.id })
+                                  : me.role === "vendor" && (
+                                      <>
+                                        {!visit &&
+                                          h.state === "held" &&
+                                          btn("accept", "Accept", { id: h.id })}
+                                        {btn("reject", "Reject", { id: h.id })}
+                                        {(!visit ||
+                                          visit.state === "arrived") &&
+                                          h.state === "accepted" &&
+                                          frm(
+                                            "complete",
+                                            "Complete",
+                                            [field("code", "Pickup code")],
+                                            { id: h.id },
+                                          )}
+                                      </>
+                                    )}
+                              </div>
+                            </>
+                          )}
+                          {me.role === "customer" && (
+                            <details>
+                              <summary>Pickup feedback</summary>
+                              {h.state === "completed" &&
+                                !data.feedback.some(
+                                  (r) => r.pickup === h.id,
+                                ) && (
+                                  <p>
+                                    Optional · Skip by closing this panel.
+                                    Please leave out personal details.
+                                  </p>
+                                )}
+                              {h.state === "completed" &&
+                                !data.feedback.some((r) => r.pickup === h.id) &&
+                                frm(
+                                  "rate",
+                                  "Rate vendor",
+                                  [
+                                    ...["behaviour", "matched", "quality"].map(
+                                      (key, i) =>
+                                        select(
+                                          key,
+                                          [
+                                            "Respectful behaviour?",
+                                            "Items, quantity and price as promised?",
+                                            "Quality as expected?",
+                                          ][i],
+                                          ["Unsure", "Yes", "No"],
+                                        ),
+                                    ),
+                                    {
+                                      ...field(
+                                        "comments",
+                                        "Comments (optional, 500 characters)",
+                                      ),
+                                      optional: true,
+                                    },
+                                    select("stars", "Stars", [
+                                      "5",
+                                      "4",
+                                      "3",
+                                      "2",
+                                      "1",
+                                    ]),
+                                  ],
+                                  { id: h.id },
+                                )}
+                              {!data.cases.some(
+                                (c) =>
+                                  c.pickup === h.id && c.kind === "complaint",
+                              ) &&
+                                frm(
+                                  "complaint",
+                                  "Submit complaint",
+                                  [
+                                    field("detail", "What happened?"),
+                                    upload("evidence", "Evidence photo"),
+                                  ],
+                                  { id: h.id },
+                                )}
+                            </details>
+                          )}
+                          {me.role === "vendor" &&
+                            !data.cases.some(
+                              (c) =>
+                                c.pickup === h.id &&
+                                c.kind === "customer report",
+                            ) && (
+                              <details>
+                                <summary>Report a pickup issue</summary>
+                                <p>
+                                  State facts only. Omit personal details.
+                                  Evidence is for review.
+                                </p>
+                                {frm(
+                                  "report",
+                                  "Submit report",
+                                  [
+                                    select("reason", "Reason", [
+                                      "Rudeness",
+                                      "Price refusal",
+                                      "No-show",
+                                      "Suspected fraud",
+                                    ]),
+                                    field("detail", "Factual explanation"),
+                                    upload("evidence", "Redacted evidence"),
+                                  ],
+                                  { id: h.id },
+                                )}
+                              </details>
+                            )}
+                        </article>
+                      );
+                    })}
                   {me.role === "customer" && (
                     <p>
                       Estimated impact from {pickups.length} pickups ·{" "}
@@ -334,10 +563,72 @@ export default function Workspace({
               )}
               {current === "Requests" && (
                 <>
+                  <p>
+                    Visits are optional. Agree on a fee here before meeting. Pay
+                    directly at handoff.
+                  </p>
                   {!data.offers.length && <p>No proximity requests yet.</p>}
+                  {me.role === "customer" &&
+                    data.offers.some(
+                      (o) =>
+                        o.pickup &&
+                        [
+                          "requested",
+                          "accepted",
+                          "arrived",
+                          "countered",
+                        ].includes(o.state),
+                    ) &&
+                    shop.maps}
                   {data.offers.map((o) => (
                     <article key={o.id}>
                       <h3>{o.meeting}</h3>
+                      {o.pickup && (
+                        <>
+                          <p>
+                            Pickup #{o.pickup} · Items ₹{o.subtotal} + fee ₹
+                            {o.amount} = ₹{Number(o.subtotal) + o.amount} ·
+                            estimated travel
+                          </p>
+                          <p>
+                            {o.state === "requested"
+                              ? "Awaiting vendor quote"
+                              : o.state === "countered"
+                                ? "Waiting for customer confirmation"
+                                : o.state === "accepted"
+                                  ? "Visit agreed · waiting for arrival"
+                                  : o.state === "arrived"
+                                    ? "At meeting point. Verify handoff in Pickups."
+                                    : o.state}
+                          </p>
+                          {me.role === "vendor" &&
+                            o.state === "accepted" &&
+                            btn("offer", "I have arrived", {
+                              id: o.id,
+                              state: "arrived",
+                            })}
+                          {data.holds
+                            .filter(
+                              (h) =>
+                                h.id === o.pickup &&
+                                ["accepted", "held"].includes(h.state),
+                            )
+                            .map((h) => (
+                              <Pickup key={h.id} data={data} h={h} demo={demo}>
+                                {me.role === "customer" && shop.codes[h.id] && (
+                                  <p className="notice">
+                                    Pickup code <code>{shop.codes[h.id]}</code>{" "}
+                                    · Save before leaving. Share only at handoff
+                                    after confirming the fee.
+                                  </p>
+                                )}
+                              </Pickup>
+                            ))}
+                          <button onClick={() => go("Pickups")}>
+                            View pickup
+                          </button>
+                        </>
+                      )}
                       <p>
                         {o.state} · Incentive ₹{o.amount} separately ·{" "}
                         {o.distance} m / {o.minutes} min
@@ -347,10 +638,19 @@ export default function Workspace({
                           o.state === "countered")) && (
                         <>
                           <div className="controls">
-                            {btn("offer", "Accept", {
-                              id: o.id,
-                              state: "accepted",
-                            })}
+                            {btn(
+                              "offer",
+                              o.pickup
+                                ? me.role === "customer"
+                                  ? "Confirm fee ₹" + o.amount
+                                  : "Accept suggested fee"
+                                : "Accept",
+                              {
+                                fee: o.amount,
+                                id: o.id,
+                                state: "accepted",
+                              },
+                            )}
                             {btn("offer", "Reject", {
                               id: o.id,
                               state: "rejected",
@@ -374,13 +674,43 @@ export default function Workspace({
                   {own &&
                     ["suspended", "rejected"].includes(own.status) &&
                     frm("appeal", "Submit appeal", [field("detail", "Reason")])}
+                  {data.feedback.map((r) => (
+                    <article key={r.pickup}>
+                      Pickup #{r.pickup} · {r.stars}/5 · Respectful:{" "}
+                      {r.behaviour} · As promised: {r.matched} · Quality:{" "}
+                      {r.quality}
+                      <p>{r.comments}</p>
+                    </article>
+                  ))}
+                  {me.role === "vendor" && (
+                    <button onClick={() => go("Pickups")}>
+                      Report an issue from Pickups
+                    </button>
+                  )}
                   {!data.cases.length && <p>No cases to review.</p>}
                   {data.cases.map((c) => (
                     <article key={c.id}>
                       <h3>
                         #{c.id} · {c.kind}
                       </h3>
-                      <p>{c.detail}</p>
+                      <p>
+                        {c.pickup ? "Pickup #" + c.pickup + " · " : ""}
+                        {c.detail}
+                      </p>
+                      {me.role === "admin" && c.subject && (
+                        <details>
+                          <summary>
+                            Review subject ·{" "}
+                            {data.people.find((p) => p.id === c.subject)?.name}
+                          </summary>
+                          {frm(
+                            "warn",
+                            "Send reviewed warning",
+                            [field("reason", "Warning reason")],
+                            { user: c.subject },
+                          )}
+                        </details>
+                      )}
                       {c.evidence && (
                         <img
                           className="picture"
@@ -399,7 +729,11 @@ export default function Workspace({
                           { id: c.id },
                         )}
                       {!c.decision &&
-                        me.role === "vendor" &&
+                        !c.response &&
+                        me.role ===
+                          (c.kind === "customer report"
+                            ? "customer"
+                            : "vendor") &&
                         frm(
                           "respond",
                           "Send response",

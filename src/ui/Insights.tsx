@@ -82,9 +82,11 @@ export function Pickup({
   data,
   h,
   demo,
+  children,
 }: {
   data: Snapshot;
   h: Hold;
+  children?: React.ReactNode;
   demo?: boolean;
 }) {
   const [start] = useState(() => Date.now() - data.now),
@@ -96,21 +98,24 @@ export function Pickup({
   const v = data.vendors.find((v) => v.id === h.vendor),
     left = Math.max(0, Math.ceil((Number(h.expires) - now) / 1000));
   return (
-    <p>
-      {demo ? "Simulated" : "Server status"} ·{" "}
-      {h.state === "held" ? "Waiting for vendor" : "Accepted for pickup"} ·{" "}
-      {left
-        ? Math.floor(left / 60) +
-          ":" +
-          String(left % 60).padStart(2, "0") +
-          " left"
-        : "Checking expiry"}
-      <br />
-      {v?.area} ·{" "}
-      {v?.ping && now - Number(v.ping) < 120000
-        ? "Location shared recently"
-        : "Location stale or unavailable"}
-    </p>
+    <>
+      {left > 0 && children}
+      <p>
+        {demo ? "Simulated" : "Server status"} ·{" "}
+        {h.state === "held" ? "Waiting for vendor" : "Accepted for pickup"} ·{" "}
+        {left
+          ? Math.floor(left / 60) +
+            ":" +
+            String(left % 60).padStart(2, "0") +
+            " left"
+          : "Checking expiry"}
+        <br />
+        {v?.area} ·{" "}
+        {v?.ping && now - Number(v.ping) < 120000
+          ? "Location shared recently"
+          : "Location stale or unavailable"}
+      </p>
+    </>
   );
 }
 

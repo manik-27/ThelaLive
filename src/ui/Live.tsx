@@ -4,6 +4,7 @@ import { useLocale } from "./locale";
 import { Security, RecoveryKit, type Kit } from "./Security";
 import EmailActions, { type LinkData } from "./EmailActions";
 import Install from "./Install";
+import Guide from "./Guide";
 import Browse from "./Browse";
 import type { Listing } from "../market/catalog";
 import Workspace from "./Workspace";
@@ -34,10 +35,12 @@ export default function Live() {
     [register, mode] = useState(false),
     [message, status] = useState(""),
     [locale, lang] = useLocale();
+  const [home, resetHome] = useState(0);
   const [role, selectRole] = useState("customer"),
     [guest, browse] = useState(false),
     [live, stock] = useState<Listing[]>([]),
     [offline, fail] = useState(false),
+    [practice, choosePractice] = useState<boolean>(),
     [intent, remember] = useState("");
   useEffect(() => {
     if (!guest) return;
@@ -126,6 +129,7 @@ export default function Live() {
       <Workspace
         repo={repo}
         intent={intent}
+        initialPractice={practice}
         security={(email, verified) => (
           <>
             {verified ? (
@@ -141,6 +145,7 @@ export default function Live() {
           try {
             await api("logout");
             remember("");
+            choosePractice(undefined);
             mode(false);
             login(false);
           } catch {
@@ -149,7 +154,8 @@ export default function Live() {
         }}
       />
     );
-  function enter(product = "") {
+  function enter(product = "", sample = false) {
+    choosePractice(product ? sample : undefined);
     browse(false);
     selectRole("customer");
     mode(false);
@@ -159,9 +165,18 @@ export default function Live() {
   return (
     <div className="entry">
       <header>
-        <strong>
-          Thela<span>Live</span>
-        </strong>
+        <button
+          className="brandHome"
+          onClick={() => {
+            mode(false);
+            resetHome((n) => n + 1);
+            window.scrollTo(0, 0);
+          }}
+        >
+          <strong>
+            Thela<span>Live</span>
+          </strong>
+        </button>
         <Install />
         {guest ? (
           <button onClick={() => enter()}>Sign in</button>
@@ -182,7 +197,8 @@ export default function Live() {
       {guest ? (
         <main>
           <h1>Neighbourhood market</h1>
-          <Browse live={live} unavailable={offline} signIn={enter} />
+          <Guide guest />
+          <Browse key={home} live={live} unavailable={offline} signIn={enter} />
         </main>
       ) : (
         <main className="welcome">
@@ -192,7 +208,7 @@ export default function Live() {
               Fresh finds, <em>just around the corner.</em>
             </h1>
             <p>
-              Find nearby carts, reserve produce for 15 minutes and pay at
+              Find nearby carts, reserve produce for 10–30 minutes and pay at
               pickup.
             </p>
             <div
@@ -233,7 +249,12 @@ export default function Live() {
               </p>
             )}
             {intent && role === "customer" && (
-              <p>Sign in with a verified customer account to find {intent}.</p>
+              <p>
+                {practice
+                  ? "Sign in to practice with "
+                  : "Sign in with a verified customer account to find "}
+                {intent}.
+              </p>
             )}
             <Form
               key={role + register}

@@ -130,3 +130,28 @@ export function basketMatches(
         a.walk.ahead - b.walk.ahead,
     );
 }
+
+// Coarse straight-line estimate, not a routing service.
+export function pickupWindow(start?: Point, stop?: Point) {
+  if (!start || !stop) return { minutes: 10 };
+  const metres = Math.round(distance(start, stop));
+  const eta = Math.max(1, Math.ceil(metres / 70));
+  return { metres, eta, minutes: Math.min(30, Math.max(10, eta + 3)) };
+}
+export function sharedPoint(
+  v: {
+    lat: number | null;
+    lng: number | null;
+    ping: number | null;
+    kind: string;
+  },
+  now: number,
+) {
+  if (
+    v.lat == null ||
+    v.lng == null ||
+    (v.kind === "cart" && (!v.ping || now - Number(v.ping) > 120000))
+  )
+    return;
+  return { lat: v.lat, lng: v.lng };
+}

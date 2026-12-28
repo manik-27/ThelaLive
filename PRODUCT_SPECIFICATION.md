@@ -13,13 +13,13 @@ A customer meets a cart or a stationary shop, inspects goods and pays the vendor
 
 ## Acceptance rules
 
-- A hold lasts 15 minutes. A buyer can hold up to three active reservations. The server reserves stock and snapshots unit price in one transaction. Cancellation, rejection and expiry restore the held units once. Completion requires an accepted hold, vendor ownership and the pickup code.
+- New holds last 10–30 minutes according to estimated travel time. A buyer can hold up to three active product lines. Each vendor gets a separate expiry and code. The server reserves stock and snapshots unit price in one transaction. Cancellation, rejection and expiry restore the held units once. Completion requires an accepted hold, vendor ownership and the pickup code.
 - The walking calculation uses the next 200 m on the saved segment and an 80 m lateral corridor. Up to 30 m lateral distance counts as zero detour. Other matches add twice that distance. Ranking uses zero detour, then price, then distance ahead. Walking estimates use 80 m/min.
 - A vendor may publish a 30–50% discount up to their configured cap. The deal price applies on its publication date from 19:30 inclusive to 21:30 exclusive in Asia/Kolkata.
-- Surplus suggestions start at 17:30. From 18:00, over half the original lot remaining triggers a warning. Remaining units multiplied by the fraction of shelf life consumed gives the risk score. Demand counts require three distinct list owners. The vendor approves publication.
-- Price guidance requires a vendor-entered comparable price and source. The displayed rule explains freshness, remaining stock, aggregate demand and seasonal adjustments. Vendor edits control the final price.
+- Surplus suggestions start at 17:30. From 18:00, over half the original lot remaining triggers a warning. Remaining units multiplied by the fraction of shelf life consumed gives the risk score. Area demand totals require five distinct verified customers who opted in. The vendor approves publication.
+- Price guidance requires a vendor-entered comparable price and source. The displayed rule explains freshness, remaining stock and seasonal adjustments. Vendor edits control the final price.
 - Proximity requests specify a public meeting point, extra metres and minutes. Suggested rupees equal base + per-km rate × metres/1000 + per-minute rate × minutes, rounded. The vendor can accept, reject or counter. The customer can accept or reject a counteroffer.
 - Environmental estimates use completed pickups × 35 g of plastic and completed pickups × 0.60 × 4 km × 0.045 kg/km of CO₂.
-- Complaints reference a buyer-owned reservation. Administrators inspect evidence, review vendor responses and record decisions. Suspension and reactivation are separate administrative actions. Vendors can appeal rejection or suspension.
+- Optional feedback requires a completed buyer-owned pickup. Both parties can report disputes tied to their own reservation, including an incomplete handoff. Administrators inspect evidence, review vendor responses and record decisions. Suspension and reactivation are separate administrative actions. Vendors can appeal rejection or suspension.
 
 The API enforces identity, role and ownership on sensitive actions. The independent demo uses the same business rules with fictional actors selected in the browser. The original Android prototype remains an offline client with its own data.

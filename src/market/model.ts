@@ -37,6 +37,7 @@ export type Product = {
   demand: number | null;
 };
 export type Hold = {
+  batch?: number;
   id: number;
   buyer: string;
   vendor: string;
@@ -49,6 +50,8 @@ export type Hold = {
   finished: number | null;
 };
 export type Case = {
+  pickup?: number;
+  subject?: string;
   id: number;
   vendor: string;
   kind: string;
@@ -58,6 +61,8 @@ export type Case = {
   decision: string;
 };
 export type Offer = {
+  pickup?: number;
+  subtotal?: number;
   id: number;
   vendor: string;
   meeting: string;
@@ -67,6 +72,24 @@ export type Offer = {
   state: string;
 };
 export type Snapshot = {
+  sales:import("./plan").Sale[];
+  signals:import("./plan").Signal[];
+  feedback: {
+    pickup: number;
+    stars: number;
+    behaviour: string;
+    matched: string;
+    quality: string;
+    comments: string;
+    vendor: string;
+  }[];
+  needs: {
+    id: number;
+    name: string;
+    unit: string;
+    qty: number;
+    label: string;
+  }[];
   me: Actor;
   addresses: { id: number; label: string; address: string }[];
   vendors: Vendor[];

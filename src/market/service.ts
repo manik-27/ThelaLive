@@ -1,3 +1,5 @@
+import { markdown } from "./plan";
+import { checkNeeds } from "./needs";
 import { z } from "zod";
 import type { Transaction } from "./sql";
 import type {
@@ -11,7 +13,7 @@ import type {
   Offer,
   Case,
 } from "./model";
-import { sunset, dayIST, incentive } from "./rules";
+import { pickupWindow, sharedPoint, sunset, dayIST, incentive } from "./rules";
 export class Rejected extends Error {}
 export function requireThat(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Rejected(message);
@@ -27,6 +29,11 @@ export async function expire(tx: Transaction, t: number) {
   await tx.query(
     "update vendors set online=false,lat=null,lng=null,ping=null where kind='cart' and online and ping<$1",
     [t - 30 * 60000],
+  );
+  await tx.query("delete from needs where day<$1", [dayIST(t)]);
+  await tx.query(
+    "update offers set state='expired',meeting='' from holds h where offers.pickup=h.id and h.expires<=$1 and h.state in ('held','accepted')",
+    [t],
   );
   const { rows } = await tx.query<{ id: number; product: number; qty: number }>(
     "update holds set state='expired' where state in ('held','accepted') and expires<=$1 returning id,product,qty",
@@ -61,12 +68,37 @@ export async function snapshot(
     [me.id, all],
   );
   const products = await q<Product>(
-    `select p.*,to_char(p.fresh_until,'YYYY-MM-DD') as fresh_until,case when p.vendor=$1 and count(distinct i.owner)>=3 then count(distinct i.owner)::int end demand from products p join vendors v on v.id=p.vendor join users u on u.id=v.id left join items i on lower(i.name)=lower(p.name) where (v.online and v.status='approved' and not u.disabled) or p.vendor=$1 or $2 group by p.id order by p.name`,
+    `select p.*,to_char(p.fresh_until,'YYYY-MM-DD') as fresh_until,null::int as demand from products p join vendors v on v.id=p.vendor join users u on u.id=v.id where (v.online and v.status='approved' and not u.disabled) or p.vendor=$1 or $2 order by p.name`,
     [me.id, all],
   );
   return {
-    me,
+    me: {
+      id: me.id,
+      name: me.name,
+      role: me.role,
+      address: me.address,
+      email: me.email,
+      email_verified: me.email_verified,
+    },
     now,
+    sales:
+      me.role === "vendor"
+        ? await q(
+            `select h.product,h.sale_area area,h.finished::float8 stamp,h.qty from holds h join products p on p.id=h.product where p.vendor=$1 and h.state='completed' and h.sale_area is not null and h.finished>=$2`,
+            [me.id, now - 43 * 86400000],
+          )
+        : [],
+    signals:
+      me.role === "vendor"
+        ? await q(
+            `select n.name,n.unit,n.plan_area area,sum(n.qty)::int qty from needs n join users u on n.owner=u.id and not u.disabled and u.email_verified join vendors v on v.id=$1 and v.status='approved' and lower(v.area)=n.plan_area where n.day=$2 group by n.name,n.unit,n.plan_area having count(distinct n.owner)>=5`,
+            [me.id, dayIST(now)],
+          )
+        : [],
+    needs: await q(
+      "select id,name,qty,unit,label from needs where owner=$1 and day=$2",
+      [me.id, dayIST(now)],
+    ),
     addresses: await q(
       "select id,label,address from addresses where owner=$1 order by id",
       [me.id],
@@ -74,7 +106,7 @@ export async function snapshot(
     vendors: sellers,
     products,
     holds: await q<Hold>(
-      "select h.id,h.buyer,h.product,h.qty,h.price,h.state,h.expires,h.finished,p.vendor,p.name from holds h join products p on p.id=h.product where h.buyer=$1 or p.vendor=$1 or $2 order by h.id desc",
+      "select min(h.id) over(partition by h.digest,h.buyer,p.vendor) as batch,h.id,h.buyer,h.product,h.qty,h.price,h.state,h.expires,h.finished,p.vendor,p.name from holds h join products p on p.id=h.product where h.buyer=$1 or p.vendor=$1 or $2 order by h.id desc",
       [me.id, all],
     ),
     items: await q("select id,name from items where owner=$1 order by id", [
@@ -84,13 +116,18 @@ export async function snapshot(
       "select id,message from notes where owner=$1 order by id desc limit 50",
       [me.id],
     ),
+    feedback: await q(
+      `select r.hold_id pickup,r.stars,r.behaviour,r.matched,r.quality,r.comments,p.vendor from reviews r join holds h on h.id=r.hold_id join products p on p.id=h.product where h.buyer=$1 or p.vendor=$1 or $2 order by r.hold_id desc`,
+      [me.id, all],
+    ),
     cases: await q<Case>(
-      "select id,vendor,kind,detail,case when buyer=$1 or $2 then evidence else '' end evidence,response,decision from cases where buyer=$1 or vendor=$1 or $2 order by id desc",
+      "select id,pickup,case when $2 then case when kind='customer report' then buyer else vendor end end subject,vendor,kind,detail,case when $2 or (kind='customer report' and vendor=$1) or (kind!='customer report' and buyer=$1) then evidence else '' end evidence,response,decision from cases where buyer=$1 or vendor=$1 or $2 order by id desc",
       [me.id, all],
     ),
     offers: await q<Offer>(
-      "select id,vendor,meeting,distance,minutes,amount,state from offers where buyer=$1 or vendor=$1 or $2 order by id desc",
-      [me.id, all],
+      `select o.id,o.vendor,o.pickup,case when o.pickup is null or o.buyer=$1 or (o.vendor=$1 and o.state in ('accepted','arrived') and h.expires>$3) then o.meeting else 'Private meeting point' end meeting,o.distance,o.minutes,o.amount,o.state,
+(select sum(g.qty*g.price)::int from holds g where g.digest=h.digest and g.buyer=h.buyer) subtotal from offers o left join holds h on o.pickup=h.id where o.buyer=$1 or o.vendor=$1 or $2 order by o.id desc`,
+      [me.id, all, now],
     ),
     audit: all
       ? await q("select detail from audit order by id desc limit 100")
@@ -149,6 +186,72 @@ export async function command(
     );
     return s;
   };
+  // Caller owns one transaction across every line, including inventory and notes.
+  const groups = new Map<string, { code: string; expires: number }>();
+  async function reserve(
+    product: number,
+    qty: number,
+    expected?: { price: number; name: string; unit: string; minutes?: number },
+  ) {
+    await q("select id from users where id=$1 for update", [me.id]);
+    requireThat(
+      Number(
+        (
+          await q(
+            "select count(*) n from holds where buyer=$1 and state in ('held','accepted')",
+            [me.id],
+          )
+        ).rows[0].n,
+      ) < 3,
+      "Three active holds maximum",
+    );
+    const p = (
+      await q(
+        `update products p set stock=stock-$2 from vendors v join users u on u.id=v.id where p.id=$1 and stock>=$2 and p.vendor=v.id and v.online and not u.disabled and v.status='approved' and p.fresh_until >= $3::date returning p.name,p.unit,p.price,p.vendor,p.discount,p.deal_day,v.cap,v.lat,v.lng,v.ping,v.kind`,
+        [product, qty, dayIST(t)],
+      )
+    ).rows[0];
+    requireThat(p, "Stock or vendor unavailable");
+    const start =
+      f.lat == null || f.lng == null
+        ? undefined
+        : { lat: coord("lat", 90), lng: coord("lng", 180) };
+    const plan = pickupWindow(start, sharedPoint(p as unknown as Vendor, t)),
+      minutes = plan.minutes;
+    requireThat(
+      expected?.minutes == null || minutes === expected.minutes,
+      "Vendor location changed. Review pickup times again.",
+    );
+    const key = String(p.vendor);
+    const group = groups.get(key) ?? {
+      code: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+      expires: t + minutes * 60000,
+    };
+    groups.set(key, group);
+    const { code, expires } = group;
+    const price =
+      sunset(t) &&
+      p.deal_day === dayIST(t) &&
+      Number(p.discount) <= Number(p.cap)
+        ? Math.round((Number(p.price) * (100 - Number(p.discount))) / 100)
+        : p.price;
+    if (expected)
+      requireThat(
+        price === expected.price &&
+          expected.name === p.name &&
+          expected.unit === p.unit,
+        "Listing changed. Review the latest price and unit before reserving.",
+      );
+    const h = (
+      await q(
+        "insert into holds(buyer,product,qty,price,state,expires,digest) values($1,$2,$3,$4,'held',$5,$6) returning id",
+        [me.id, product, qty, price, expires, await digest(code)],
+      )
+    ).rows[0];
+    await event(tx, Number(h.id), "held", t);
+    await note(tx, String(p.vendor), "New hold #" + h.id);
+    return { id: Number(h.id), product, code, expires, vendor: key, plan };
+  }
   switch (action) {
     case "address":
       await q("insert into addresses(owner,label,address) values($1,$2,$3)", [
@@ -261,7 +364,7 @@ export async function command(
     case "restock":
       role("vendor");
       await changed(
-        "update products set stock=stock+$3,initial=initial+greatest($3,0),price=$4 where id=$1 and vendor=$2 and stock+$3>=0",
+        "update products set discount=case when price<>$4 then 0 else discount end,stock=stock+$3,initial=initial+greatest($3,0),price=$4 where id=$1 and vendor=$2 and stock+$3>=0",
         [
           id(),
           me.id,
@@ -277,102 +380,225 @@ export async function command(
         num("cap", 50),
       ]);
       break;
-    case "deal":
+    case "deal": {
       role("vendor");
-      await changed(
-        "update products p set discount=$3,deal_day=$4 from vendors v where p.id=$1 and p.vendor=$2 and p.vendor=v.id and v.cap >= $3 and v.status='approved'",
-        [id(), me.id, num("discount", 50, 30), dayIST(t)],
+      const p = (
+        await q<{ price: number; stock: number; cap: number }>(
+          "select p.price,p.stock,v.cap from products p join vendors v on v.id=p.vendor where p.id=$1 and v.id=$2 and p.fresh_until>=$3::date and v.status='approved' for update",
+          [id(), me.id, dayIST(t)],
+        )
+      ).rows[0];
+      const discount = num("discount", 50, 30);
+      const guard =
+        p &&
+        markdown(
+          p.price,
+          num("cost", 100000, 1),
+          num("margin", 99),
+          p.cap,
+          p.stock,
+          0,
+        );
+      requireThat(
+        guard &&
+          discount <= guard.max &&
+          f.safe === true &&
+          p.price === f.price,
+        "Check freshness, price, margin and discount cap",
       );
+      await changed("update products set discount=$2,deal_day=$3 where id=$1", [
+        id(),
+        discount,
+        dayIST(t),
+      ]);
       break;
+    }
     case "hold": {
       role("customer");
-      const qty = num("qty", 100, 1);
-      await q("select id from users where id=$1 for update", [me.id]);
-      requireThat(
-        Number(
-          (
-            await q(
-              "select count(*) n from holds where buyer=$1 and state in ('held','accepted')",
-              [me.id],
-            )
-          ).rows[0].n,
-        ) < 3,
-        "Three active holds maximum",
-      );
-      const p = (
-        await q(
-          `update products p set stock=stock-$2 from vendors v join users u on u.id=v.id where p.id=$1 and stock>=$2 and p.vendor=v.id and v.online and not u.disabled and v.status='approved' and p.fresh_until >= $3::date returning p.price,p.vendor,p.discount,p.deal_day,v.cap`,
-          [id(), qty, dayIST(t)],
-        )
-      ).rows[0];
-      requireThat(p, "Stock or vendor unavailable");
-      const code = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
-      const price =
-        sunset(t) &&
-        p.deal_day === dayIST(t) &&
-        Number(p.discount) <= Number(p.cap)
-          ? Math.round((Number(p.price) * (100 - Number(p.discount))) / 100)
-          : p.price;
-      const h = (
-        await q(
-          "insert into holds(buyer,product,qty,price,state,expires,digest) values($1,$2,$3,$4,'held',$5,$6) returning id",
-          [me.id, id(), qty, price, t + 900000, await digest(code)],
-        )
-      ).rows[0];
-      await event(tx, Number(h.id), "held", t);
-      await note(tx, String(p.vendor), "New hold #" + h.id);
+      const { code } = await reserve(id(), num("qty", 100, 1));
       return "Pickup code " + code + " · save it before leaving.";
+    }
+    case "checkout": {
+      role("customer");
+      let payload: unknown;
+      try {
+        payload = JSON.parse(str("lines", 4096));
+      } catch {
+        throw new Rejected("Invalid cart");
+      }
+      const lines = z
+        .array(
+          z.object({
+            id: z.number().int().positive().max(2147483647),
+            qty: z.number().int().min(1).max(100),
+            price: z.number().int().positive(),
+            minutes: z.number().int().min(10).max(30).optional(),
+            name: z.string(),
+            unit: z.string(),
+          }),
+        )
+        .min(1)
+        .max(3)
+        .parse(payload);
+      requireThat(
+        new Set(lines.map((l) => l.id)).size === lines.length,
+        "Duplicate item",
+      );
+      const receipts = [];
+      for (const line of lines.sort((a, b) => a.id - b.id))
+        receipts.push(await reserve(line.id, line.qty, line));
+      if (f.visit === true) {
+        const first = receipts[0],
+          d = first.plan.metres,
+          m = first.plan.eta;
+        requireThat(
+          groups.size === 1 &&
+            d != null &&
+            m != null &&
+            m < 30 &&
+            f.consent === true,
+          "Choose one nearby vendor and share a meeting point.",
+        );
+        const rates = (await q("select * from settings")).rows[0];
+        const fee = incentive(
+          Number(rates.base),
+          Number(rates.per_km),
+          Number(rates.per_min),
+          d,
+          m,
+        );
+        requireThat(f.fee === fee, "Visit quote changed. Refresh your cart.");
+        await q(
+          "insert into offers(buyer,vendor,meeting,distance,minutes,amount,pickup) values($1,$2,$3,$4,$5,$6,$7)",
+          [me.id, first.vendor, str("meeting"), d, m, fee, first.id],
+        );
+        await note(
+          tx,
+          first.vendor,
+          "Visit request · review the fee in Requests",
+        );
+      }
+      return JSON.stringify(
+        receipts.map(({ id, code, expires }) => ({ id, code, expires })),
+      );
     }
     case "accept":
     case "cancel":
     case "reject":
     case "complete": {
-      const h = (
-        await q(
-          "select h.*,p.vendor from holds h join products p on h.product=p.id where h.id=$1 for update",
+      role(action === "cancel" ? "customer" : "vendor");
+      if (action === "accept" || action === "complete")
+        requireThat(
+          (
+            await q(
+              "select id from vendors where id=$1 and status='approved' for share",
+              [me.id],
+            )
+          ).rows.length,
+          "Approved vendor required",
+        );
+      const group = (
+        await q<Hold & { digest: string }>(
+          `select h.*,p.vendor from holds h join products p on h.product=p.id
+        join holds target on target.id=$1 and target.buyer=h.buyer and target.digest=h.digest
+        join products original on original.id=target.product and original.vendor=p.vendor
+        order by h.id for update of h`,
           [id()],
         )
-      ).rows[0];
+      ).rows;
+      const h = group[0];
       requireThat(
         h && (action === "cancel" ? h.buyer === me.id : h.vendor === me.id),
         "Permission denied",
       );
-      if (action === "complete" && h.state === "completed")
-        return "Pickup already completed";
       requireThat(
-        ["held", "accepted"].includes(String(h.state)),
-        "Hold is closed",
+        group.every(
+          (row) =>
+            ["held", "accepted"].includes(row.state) && Number(row.expires) > t,
+        ),
+        "Hold is closed or expired",
       );
+      const visit = (
+        await q("select * from offers where pickup=$1 for update", [h.id])
+      ).rows[0];
+      if (visit && (action === "accept" || action === "complete"))
+        requireThat(
+          action === "complete" && visit.state === "arrived",
+          "Review the visit in Requests before handoff.",
+        );
+      if (action === "accept")
+        requireThat(h.state === "held", "Already accepted");
+      if (action === "complete")
+        requireThat(
+          group.every((row) => row.state === "accepted") &&
+            (await digest(str("code"))) === h.digest,
+          "Check acceptance and pickup code",
+        );
       const state = {
         accept: "accepted",
         cancel: "cancelled",
         reject: "rejected",
         complete: "completed",
       }[action];
-      if (action === "complete") {
-        requireThat(
-          h.state === "accepted" && (await digest(str("code"))) === h.digest,
-          "Check acceptance and pickup code",
+      for (const row of group) {
+        if (action === "cancel" || action === "reject")
+          await q("update products set stock=stock+$2 where id=$1", [
+            row.product,
+            row.qty,
+          ]);
+        await q(
+          "update holds set state=$2,finished=$3,sale_area=case when $2='completed' then (select area from vendors where id=$4) end where id=$1",
+          [row.id, state, action === "complete" ? t : null, me.id],
         );
+        await event(tx, row.id, state, t);
       }
-      if (action === "reject" || action === "cancel")
-        await q("update products set stock=stock+$2 where id=$1", [
-          h.product,
-          h.qty,
+      if (visit)
+        await q("update offers set state=$2,meeting='' where pickup=$1", [
+          h.id,
+          state,
         ]);
-      await q("update holds set state=$2,finished=$3 where id=$1", [
-        id(),
-        state,
-        action === "complete" ? t : null,
-      ]);
-      await event(tx, id(), state, t);
       await note(
         tx,
-        String(action === "cancel" ? h.vendor : h.buyer),
-        "Hold #" + id() + " " + state,
+        action === "cancel" ? h.vendor : h.buyer,
+        "Pickup #" + h.id + " " + state,
       );
       break;
     }
+    case "need": {
+      role("customer");
+      requireThat(f.consent === true, "Opt in to location alerts first.");
+      const qty = num("qty", 100, 1);
+      if (f.id)
+        await changed("update needs set qty=$3 where owner=$1 and id=$2", [
+          me.id,
+          id(),
+          qty,
+        ]);
+      else
+        await q(
+          "insert into needs(owner,name,unit,qty,lat,lng,label,day,plan_area) values($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict(owner,name,unit) do update set plan_area=excluded.plan_area,qty=excluded.qty,lat=excluded.lat,lng=excluded.lng,label=excluded.label,day=excluded.day",
+          [
+            me.id,
+            str("name", 60).toLowerCase(),
+            str("unit", 20).toLowerCase(),
+            qty,
+            coord("lat", 90),
+            coord("lng", 180),
+            str("label", 50),
+            dayIST(t),
+            f.planArea ? str("planArea", 80).toLowerCase() : null,
+          ],
+        );
+      await checkNeeds(tx, t, undefined, me.id);
+      break;
+    }
+    case "dropNeed":
+      role("customer");
+      await changed("delete from needs where id=$1 and owner=$2", [
+        id(),
+        me.id,
+      ]);
+      break;
     case "list":
       role("customer");
       await q(
@@ -420,6 +646,68 @@ export async function command(
       break;
     }
     case "offer": {
+      const link = (await q("select pickup from offers where id=$1", [id()]))
+        .rows[0];
+      if (link?.pickup) {
+        const h = (
+          await q(
+            "select * from holds where id=$1 and expires>$2 and state in ('held','accepted') for update",
+            [link.pickup, t],
+          )
+        ).rows[0];
+        const offer = (
+          await q(
+            "select o.* from offers o join vendors v on v.id=o.vendor where o.id=$1 and v.status='approved' for update of o",
+            [id()],
+          )
+        ).rows[0];
+        requireThat(h && offer, "Visit unavailable");
+        const vendor = me.role === "vendor" && offer.vendor === me.id,
+          buyer = me.role === "customer" && offer.buyer === me.id;
+        const arrival =
+          vendor && offer.state === "accepted" && f.state === "arrived";
+        requireThat(
+          arrival ||
+            (vendor && offer.state === "requested") ||
+            (buyer && offer.state === "countered"),
+          "Offer unavailable",
+        );
+        if (f.state === "rejected")
+          return command(
+            tx,
+            me,
+            vendor ? "reject" : "cancel",
+            { id: h.id as number },
+            t,
+          );
+        requireThat(
+          arrival ||
+            f.state === "accepted" ||
+            (vendor && f.state === "countered"),
+          "Invalid response",
+        );
+        const state = arrival ? "arrived" : buyer ? "accepted" : "countered";
+        const amount =
+          f.state === "countered" ? num("amount", 10000) : offer.amount;
+        if (buyer) {
+          requireThat(f.fee === amount, "Confirm the displayed fee");
+          await q(
+            "update holds set state='accepted' where buyer=$1 and digest=$2",
+            [me.id, h.digest],
+          );
+        }
+        await q("update offers set state=$2,amount=$3 where id=$1", [
+          id(),
+          state,
+          amount,
+        ]);
+        await note(
+          tx,
+          String(vendor ? offer.buyer : offer.vendor),
+          "Visit #" + id() + " · " + state + " · ₹" + amount,
+        );
+        break;
+      }
       const o = (await q("select * from offers where id=$1 for update", [id()]))
         .rows[0];
       requireThat(
@@ -447,20 +735,52 @@ export async function command(
       );
       break;
     }
-    case "rate":
+    case "rate": {
       role("customer");
+      const answer = (key: string) =>
+        z.enum(["Yes", "No", "Unsure"]).parse(f[key] ?? "Unsure");
       await changed(
-        "insert into reviews select id,$3 from holds where id=$1 and buyer=$2 and state='completed' on conflict do nothing",
-        [id(), me.id, num("stars", 5, 1)],
+        `insert into reviews(hold_id,stars,behaviour,matched,quality,comments)
+      select min(g.id),$3,$4,$5,$6,$7 from holds h join holds g on g.digest=h.digest and g.buyer=h.buyer
+      where h.id=$1 and h.buyer=$2 and h.state='completed' having count(*)>0 on conflict do nothing`,
+        [
+          id(),
+          me.id,
+          num("stars", 5, 1),
+          answer("behaviour"),
+          answer("matched"),
+          answer("quality"),
+          z
+            .string()
+            .max(500)
+            .parse(f.comments ?? ""),
+        ],
       );
       break;
-    case "complaint":
-      role("customer");
+    }
+    case "report":
+    case "complaint": {
+      const seller = action === "report";
+      role(seller ? "vendor" : "customer");
+      const reason = seller
+        ? z
+            .enum(["Rudeness", "Price refusal", "No-show", "Suspected fraud"])
+            .parse(f.reason) + " · "
+        : "";
       await changed(
-        "insert into cases(buyer,vendor,kind,detail,evidence) select $2,p.vendor,'complaint',$3,$4 from holds h join products p on p.id=h.product where h.id=$1 and h.buyer=$2",
-        [id(), me.id, str("detail", 1500), image("evidence")],
+        `insert into cases(pickup,buyer,vendor,kind,detail,evidence)
+      select (select min(g.id) from holds g where g.buyer=h.buyer and g.digest=h.digest),h.buyer,p.vendor,$3,$4,$5 from holds h join products p on p.id=h.product
+      where h.id=$1 and ${seller ? "p.vendor" : "h.buyer"}=$2 on conflict do nothing`,
+        [
+          id(),
+          me.id,
+          seller ? "customer report" : "complaint",
+          reason + str("detail", 1400),
+          image("evidence"),
+        ],
       );
       break;
+    }
     case "appeal":
       role("vendor");
       await changed(
@@ -469,9 +789,8 @@ export async function command(
       );
       break;
     case "respond":
-      role("vendor");
       await changed(
-        "update cases set response=$3 where id=$1 and vendor=$2 and decision=''",
+        "update cases set response=$3 where id=$1 and ((kind='customer report' and buyer=$2) or (kind!='customer report' and vendor=$2)) and decision='' and response=''",
         [id(), me.id, str("detail", 1500)],
       );
       break;
@@ -486,5 +805,7 @@ export async function command(
     default:
       throw new Rejected("Unknown action");
   }
+  if (["online", "product", "restock"].includes(action))
+    await checkNeeds(tx, t, me.id);
   return "Saved";
 }

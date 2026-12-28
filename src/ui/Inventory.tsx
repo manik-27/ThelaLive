@@ -1,4 +1,5 @@
 import type { Snapshot } from "../market/model";
+import Plan, { Discount } from "./Plan";
 import Voice from "./Voice";
 import Pricing from "./Pricing";
 import { useState } from "react";
@@ -11,8 +12,12 @@ export default function Inventory({
   t,
   online,
   offline,
+  apply,
+  demo,
 }: { data: Snapshot } & Pick<Actions, "frm"> & {
     locale: number;
+    demo?: boolean;
+    apply: (a: string, f: import("../market/model").Fields) => Promise<void>;
     t: (s: string) => string;
     online: () => void;
     offline: () => void;
@@ -47,6 +52,7 @@ export default function Inventory({
               sharing.
             </span>
           </div>
+          <Plan data={data} area={own.area} demo={demo} />
           <details open>
             <summary>{t("Add product")}</summary>
             <Voice locale={locale} onName={setDictated} />
@@ -99,22 +105,21 @@ export default function Inventory({
                       Zero-Waste Agent ·{" "}
                       {risk.warning ? "Surplus warning. " : ""}Shelf-life
                       weighted stock {risk.risk.toFixed(1)} {p.unit}.{" "}
-                      {risk.demand && risk.demand + " shoppers list this item."}
                     </p>
                   )}
-                  {own.cap >= 30 &&
-                    frm(
-                      "deal",
-                      "Publish",
-                      [
-                        number(
-                          "discount",
-                          "Sunset discount %",
-                          risk?.discount ?? 30,
-                        ),
-                      ],
-                      { id: p.id },
-                    )}
+                  <Discount
+                    p={p}
+                    cap={own.cap}
+                    apply={apply}
+                    today={dayIST(data.now)}
+                    sold={pickups
+                      .filter(
+                        (h) =>
+                          h.product === p.id &&
+                          dayIST(Number(h.finished)) === dayIST(data.now),
+                      )
+                      .reduce((n, h) => n + h.qty, 0)}
+                  />
                 </article>
               );
             })}

@@ -44,6 +44,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
   await execute(await readFile("db/003-recovery.sql", "utf8"));
   await execute(await readFile("demo/seed.sql", "utf8"));
   await execute(await readFile("db/004-email.sql", "utf8"));
+  await execute(await readFile("db/005-needs.sql", "utf8"));
   assert.equal(
     (await db.query("select id from users where not email_verified")).rows
       .length,
@@ -93,6 +94,47 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
     assert.equal((await catalog(db, now)).length, 1);
     await db.query("update users set disabled=false where id=$1", [vendor.id]);
   });
+  await t.test(
+    "cart rollback, scoped receipts and safe account projections",
+    async () => {
+      const a = { id: 1, name: "Tomatoes", qty: 2, unit: "kg", price: 26 },
+        b = { id: 2, name: "Coriander", qty: 1, unit: "bunch", price: 12 };
+      const checkout = (lines: unknown, who = buyer) =>
+        act(who, "checkout", { lines: JSON.stringify(lines) });
+      await assert.rejects(checkout([a], vendor));
+      await assert.rejects(checkout([a], admin));
+      await assert.rejects(checkout([{ ...a, id: -1 }]));
+      await assert.rejects(checkout([a, a]));
+      await assert.rejects(
+        checkout([a, { ...b, price: 1 }]),
+        /Listing changed/,
+      );
+      await assert.rejects(checkout([a, { ...b, qty: 99 }]), /unavailable/);
+      const before = await state(buyer);
+      assert.equal(before.holds.length, 0);
+      assert.equal(before.products.find((p) => p.id === 1)?.stock, 14);
+      const result = JSON.parse(await checkout([b, a]));
+      assert.equal(result.length, 2);
+      assert.equal(result[0].code, result[1].code);
+      for (const who of [buyer, vendor, admin]) {
+        const snap = await state(who);
+        assert.doesNotMatch(
+          JSON.stringify(snap),
+          /"(password|digest|token|fingerprint|recovery_codes|sessions|secret)":/,
+        );
+        for (const r of result)
+          assert.ok(!JSON.stringify(snap).includes(r.code));
+        for (const person of snap.people)
+          assert.deepEqual(Object.keys(person).sort(), [
+            "disabled",
+            "id",
+            "name",
+            "role",
+          ]);
+      }
+      await act(buyer, "cancel", { id: result[0].id });
+    },
+  );
   await t.test("concurrent last stock and cancellation", async () => {
     const result = await Promise.allSettled(
       Array.from({ length: 16 }, () => act(buyer, "hold", { id: 1, qty: 14 })),
@@ -125,7 +167,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
       act(vendor, "complete", { id: h.id, code: "incorrect" }),
     );
     await act(vendor, "complete", { id: h.id, code });
-    await act(vendor, "complete", { id: h.id, code });
+    await assert.rejects(act(vendor, "complete", { id: h.id, code }));
     assert.equal((await state(buyer)).holds[0].state, "completed");
     await act(buyer, "rate", { id: h.id, stars: 4 });
     await act(buyer, "complaint", { id: h.id, detail: "Price dispute" });
@@ -155,4 +197,204 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
     });
     assert.ok((await state(admin)).audit.length >= 3);
   });
+  await t.test(
+    "private daily needs: fresh position, quantity, 99/101 m, cooldown",
+    async () => {
+      const point = { lat: 12.922, lng: 77.499 };
+      const move = (metres: number) =>
+        act(vendor, "online", { ...point, lat: point.lat + metres / 111320 });
+      const wish = {
+        name: "Tomatoes",
+        unit: "kg",
+        qty: 99,
+        label: "Private stop",
+        ...point,
+        consent: true,
+      };
+      const alerts = async () =>
+        (await state(buyer)).notes.filter((n) =>
+          n.message.startsWith("Nearby"),
+        );
+      await move(99);
+      await assert.rejects(act(buyer, "need", { ...wish, consent: false }));
+      await act(buyer, "need", wish);
+      assert.equal((await alerts()).length, 0);
+      await move(101);
+      await act(buyer, "need", { ...wish, qty: 2 });
+      assert.equal((await alerts()).length, 0);
+      await move(99);
+      await move(98);
+      await move(101);
+      await move(99);
+      assert.equal((await alerts()).length, 1);
+      assert.match((await alerts())[0].message, /kg tomatoes.*99 m/);
+      assert.equal((await state(vendor)).needs.length, 0);
+      const need = (await state(buyer)).needs[0];
+      await assert.rejects(act(other, "dropNeed", { id: need.id }));
+      await act(buyer, "dropNeed", { id: need.id });
+      await db.query("update vendors set ping=$1 where id=$2", [
+        now - 121000,
+        vendor.id,
+      ]);
+      await act(buyer, "need", { ...wish, qty: 2 });
+      assert.equal((await alerts()).length, 1);
+      await db.transaction((tx) => expire(tx, now + 86400000));
+      assert.equal((await state(buyer)).needs.length, 0);
+    },
+  );
+  await t.test(
+    "grouped checkout, timed handoff, reviewed disputes and negotiated visits",
+    async () => {
+      const origin = { lat: 12.922, lng: 77.499 },
+        dest = { ...origin, lat: origin.lat + 0.007 };
+      await act(vendor, "online", origin);
+      const { pickupWindow, incentive } = await import("../src/market/rules");
+      const plan = pickupWindow(origin, dest);
+      assert.equal(plan.minutes, 15);
+      assert.equal(pickupWindow().minutes, 10);
+      assert.equal(pickupWindow(origin, { lat: 13, lng: 77 }).minutes, 30);
+      const fee = incentive(5, 4, 1, plan.metres!, plan.eta!);
+      const lines = JSON.stringify([
+        { id: 1, qty: 1, name: "Tomatoes", price: 26, unit: "kg" },
+        { id: 2, qty: 1, name: "Coriander", unit: "bunch", price: 12 },
+      ]);
+      const order = {
+        lines,
+        ...dest,
+        fee,
+        visit: true,
+        meeting: "Private gate",
+        consent: true,
+      };
+      const visit = async () => JSON.parse(await act(buyer, "checkout", order));
+      await assert.rejects(
+        act(buyer, "checkout", { ...order, consent: false }),
+      );
+      await visit();
+      const offer = async () => (await state(buyer)).offers[0];
+      const reject = { id: (await offer()).id, state: "rejected" };
+      await assert.rejects(act(other, "offer", reject));
+      await act(vendor, "offer", reject);
+      assert.equal((await state(buyer)).holds[0].state, "rejected");
+      const [r, s] = await visit();
+      assert.equal(r.code, s.code);
+      assert.equal(r.expires, now + 15 * 60000);
+      const id = (await offer()).id;
+      const shared = async () => (await state(vendor)).offers[0].meeting;
+      assert.notEqual(await shared(), order.meeting);
+      await act(vendor, "offer", { id, state: "countered", amount: 18 });
+      assert.notEqual(await shared(), order.meeting);
+      await assert.rejects(
+        act(buyer, "offer", { id, state: "accepted", fee: 19 }),
+      );
+      await act(buyer, "offer", { id, state: "accepted", fee: 18 });
+      assert.equal(await shared(), order.meeting);
+      assert.notEqual((await state(admin)).offers[0].meeting, order.meeting);
+      const confirm = { id: r.id, code: r.code };
+      await assert.rejects(act(vendor, "complete", confirm));
+      await act(vendor, "offer", { id, state: "arrived" });
+      await assert.rejects(
+        act(vendor, "complete", { ...confirm, code: "wrong" }),
+      );
+      await act(vendor, "complete", confirm);
+      await assert.rejects(act(vendor, "complete", { ...confirm, id: s.id }));
+      assert.notEqual(await shared(), order.meeting);
+      await act(buyer, "rate", {
+        id: r.id,
+        stars: 5,
+        quality: "Yes",
+        comments: "Fresh",
+      });
+      await assert.rejects(act(buyer, "rate", { id: s.id, stars: 1 }));
+      assert.equal((await state(vendor)).feedback[0].comments, "Fresh");
+      assert.equal((await state(other)).feedback.length, 0);
+      const report = {
+        id: r.id,
+        reason: "Price refusal",
+        detail: "Disputed amount",
+      };
+      await assert.rejects(act(other, "report", report));
+      await act(vendor, "report", report);
+      await assert.rejects(act(vendor, "report", report));
+      const c = (await state(admin)).cases[0];
+      assert.equal(c.subject, buyer.id);
+      await act(buyer, "respond", { id: c.id, detail: "Receipt available" });
+      await assert.rejects(
+        act(vendor, "warn", { user: buyer.id, reason: "x" }),
+      );
+      await act(admin, "warn", { user: buyer.id, reason: "Human review" });
+      await act(admin, "resolve", { id: c.id, detail: "Closed after review" });
+      const [late] = await visit();
+      await act(vendor, "offer", { id: (await offer()).id, state: "accepted" });
+      await act(buyer, "offer", {
+        id: (await offer()).id,
+        state: "accepted",
+        fee,
+      });
+      await act(vendor, "offer", { id: (await offer()).id, state: "arrived" });
+      await assert.rejects(
+        db.transaction((tx) =>
+          command(
+            tx,
+            vendor,
+            "complete",
+            { id: late.id, code: late.code },
+            late.expires,
+          ),
+        ),
+      );
+      await db.transaction((tx) => expire(tx, late.expires));
+      assert.equal((await offer()).state, "expired");
+      assert.equal(
+        (await state(buyer)).products.find((p) => p.id === 1)?.stock,
+        12,
+      );
+      await act(vendor, "report", {
+        ...report,
+        id: late.id,
+        reason: "No-show",
+      });
+    },
+  );
+  await t.test(
+    "area demand threshold, sale attribution and explicit markdown approval",
+    async () => {
+      const product = (await state(vendor)).products.find((p) => p.id === 1)!;
+      assert.ok(
+        (await state(vendor)).sales.some(
+          (s) => s.product === 1 && s.area === "Pattanagere",
+        ),
+      );
+      assert.deepEqual((await state(buyer)).sales, []);
+      await execute(`insert into users(id,name,email,password,role,email_verified)
+   select gen_random_uuid(),'Area QA',i||'@test.invalid','','customer',i<=4 from generate_series(1,5) i;
+   insert into needs(owner,name,unit,qty,lat,lng,label,day,plan_area)
+   select id,'onions','kg',2,12,77,'Private','2026-12-25','pattanagere' from users where name='Area QA'`);
+      assert.deepEqual((await state(vendor)).signals, []);
+      await execute(
+        "update users set email_verified=true where name='Area QA'",
+      );
+      assert.deepEqual((await state(vendor)).signals, [
+        { name: "onions", unit: "kg", area: "pattanagere", qty: 10 },
+      ]);
+      assert.deepEqual((await state(other)).signals, []);
+      assert.deepEqual((await state(buyer)).signals, []);
+      const deal = {
+        id: 1,
+        price: product.price,
+        cost: 10,
+        margin: 10,
+        discount: 30,
+        safe: true,
+      };
+      await assert.rejects(act(vendor, "deal", { ...deal, safe: false }));
+      await assert.rejects(
+        act(vendor, "deal", { ...deal, cost: product.price }),
+      );
+      await assert.rejects(act(other, "deal", deal));
+      await act(vendor, "deal", deal);
+      await execute("update products set fresh_until='2026-12-24' where id=1");
+      await assert.rejects(act(vendor, "deal", deal));
+    },
+  );
 });

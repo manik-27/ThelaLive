@@ -58,6 +58,14 @@ Start a review with [REVIEW_PACKET.md](REVIEW_PACKET.md). See [deployment](DEPLO
 
 Choose Customer, Vendor or Admin before sign-in. Only customers and vendors can register. Vendors still need review. Administrators are provisioned by the owner. Verify your email in Profile before requesting visits or reserving. Continue as guest opens the public catalog. A live item can carry its name through sign-in for a fresh search. It never reserves automatically.
 
-The sample market has 10 fictional stalls and 25 illustrated products. It uses a fixed 8 pm IST price scenario. Open Vendor map to play or pause illustrative routes. The independent demo also offers this read-only preview from Market. Return to its separate fictional scenario to practice holds and approvals. No sample records are written to the hosted database.
+The sample market has 10 fictional stalls and 25 illustrated products. It uses a fixed 8 pm IST price scenario. Open Vendor map to play or pause illustrative routes. Signed-in customers can practice an entire sample checkout in memory. The independent demo also offers this preview. Use the demo’s main Market for the multi-role scenario with vendor handoff and case review. No sample records are written to the hosted database.
 
 Choose Install ThelaLive app for the browser prompt or device instructions. After a successful service worker installation, reopening the homepage offline shows a saved sample catalog only. Rebuild it with `npx tsx scripts/offline.ts` after changing sample inventory and bump the cache version in public/market-sw.js. Authentication, orders and live stock require connectivity.
+
+## Shopping and collection
+
+Use Home or the logo to start a new search. Choose a vendor, add products and edit quantities in Cart. Use Back to keep the previous results. Review each vendor subtotal and timer. Stock is held together for the entire cart or the transaction fails. Save each vendor’s code before refreshing. Check Pickups for status, countdown and cancellation. Pay directly at collection and share the code only after checking the goods. Leave feedback if you wish.
+
+For a visit, choose a single nearby vendor, estimate the walk in Cart and enter a safe public meeting point. Review the final fee in Requests. The vendor sees the description after you confirm. The timer continues during negotiation. A vendor can decline. Use Needs for opt-in stock alerts near a private point today. Keep the app open to see updates.
+
+In the [independent demo](https://manik-27.github.io/ThelaLive/), try Tomatoes from Rose Street Greens. Change Demo role to Vendor for the synthetic plan, Requests and Pickups. Switch back to Customer to confirm a quote or read a code. Reset demo clears the session.

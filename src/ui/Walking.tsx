@@ -52,7 +52,7 @@ export default function Walking({
               ₹{price(p)}/{p.unit} · {walk.ahead.toFixed(0)} m ahead ·{" "}
               {walk.detour.toFixed(0)} m detour · {Math.ceil(walk.minutes)} min
             </p>
-            {btn("hold", "Reserve for 15 minutes", { id: p.id, qty: 1 })}
+            {btn("hold", "Reserve for 10 minutes", { id: p.id, qty: 1 })}
           </article>
         ))}
       {data.route && !basketMatches(data, price).length && (

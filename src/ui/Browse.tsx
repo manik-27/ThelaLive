@@ -1,10 +1,12 @@
+import { ShopNav } from "./ShopNav";
+import type { Shop } from "./Cart";
 import { Diagram } from "./Diagram";
 import { useState, useEffect, useRef } from "react";
 import type { Listing } from "../market/catalog";
 import { sample } from "./sample";
 import { distance } from "../market/rules";
 
-function StreetMap({
+export function StreetMap({
   vendors,
   choose,
   moving,
@@ -21,6 +23,10 @@ function StreetMap({
     [fallback, switchMap] = useState<"blocked" | "manual" | null>(null),
     [loaded, ready] = useState(false);
   const markers = useRef<HTMLButtonElement[]>([]);
+  const onChoose = useRef(choose);
+  useEffect(() => {
+    onChoose.current = choose;
+  }, [choose]);
   const selectedName = useRef(selected);
   useEffect(() => {
     selectedName.current = selected;
@@ -103,7 +109,7 @@ function StreetMap({
         markers.current.push(b);
         b.title = v.stall + " · " + v.state;
         b.setAttribute("aria-label", "Open " + v.stall);
-        b.onclick = () => choose(v.stall);
+        b.onclick = () => onChoose.current(v.stall);
 
         return new m.Marker({ element: b })
           .setLngLat([v.lng!, v.lat!])
@@ -132,7 +138,7 @@ function StreetMap({
       markers.current = [];
       map?.remove();
     };
-  }, [points, choose, fallback]);
+  }, [points, fallback]);
   const rows: Listing[] = JSON.parse(points);
   if (!rows.length) return <p>No shared locations. Select a vendor below.</p>;
   return (
@@ -177,26 +183,31 @@ function StreetMap({
 }
 export default function Browse({
   signIn,
+  shop,
+  initial,
   live,
   close,
   standalone,
   unavailable = false,
 }: {
+  initial?: string;
+  shop?: Shop;
   standalone?: boolean;
   close?: () => void;
-  signIn?: (product?: string) => void;
+  signIn?: (product?: string, sample?: boolean) => void;
   live: Listing[];
   unavailable?: boolean;
 }) {
   const [area, locate] = useState("");
   const [preview, switchTo] = useState<boolean>(),
     [filter, set] = useState("All"),
-    [search, query] = useState(""),
+    [shortcut, setShortcut] = useState("Home"),
+    [search, query] = useState(initial || ""),
     [vendor, choose] = useState(""),
     [map, show] = useState(false),
     [play, run] = useState(false);
   const demo = preview ?? !live.length,
-    items = demo ? sample : live;
+    items = demo ? (shop?.practice ?? sample) : live;
   const local = items.filter((p) => !area || p.area === area);
   const vendors = [...new Map(local.map((i) => [i.stall, i])).values()];
   const current = vendors.find((v) => v.stall === vendor);
@@ -210,6 +221,19 @@ export default function Browse({
         .toLowerCase()
         .includes(search.toLowerCase().trim()),
   );
+  const previous = useRef({ search: "", filter: "All", top: 0 });
+  function detail(name: string) {
+    if (!vendor) previous.current = { search, filter, top: window.scrollY };
+    query("");
+    set("All");
+    choose(name);
+  }
+  function back() {
+    query(previous.current.search);
+    set(previous.current.filter);
+    choose("");
+    requestAnimationFrame(() => window.scrollTo(0, previous.current.top));
+  }
   function clear() {
     set("All");
     query("");
@@ -217,6 +241,36 @@ export default function Browse({
   }
   return (
     <section className="browse">
+      {signIn && (
+        <>
+          <ShopNav
+            guest
+            active={shortcut}
+            open={(next) => {
+              if (next === "Profile") return signIn();
+              if (next === "Cart") {
+                setShortcut(next);
+                return;
+              }
+              setShortcut(next);
+              show(false);
+              if (next === "Home") {
+                clear();
+                locate("");
+                run(false);
+              }
+              window.scrollTo(0, 0);
+            }}
+          />
+          {shortcut === "Cart" && (
+            <aside className="guestPrompt" role="status">
+              Sign in to add items, reserve stock or practice checkout.{" "}
+              <button onClick={() => signIn()}>Sign in for cart</button>
+              <button onClick={() => setShortcut("Home")}>Keep browsing</button>
+            </aside>
+          )}
+        </>
+      )}
       <div className="mode">
         <strong>{demo ? "Sample market · Bengaluru" : "Live market"}</strong>
         <button
@@ -245,12 +299,10 @@ export default function Browse({
                 ? "Live market unavailable. "
                 : "No live stock listed. ")}
             Fictional vendors, illustrated produce and simulated routes at 8 pm
-            IST. Browsing only.
-            {standalone
-              ? " Return to the demo and choose Walking to try a simulated basket."
-              : close
-                ? " Switch to live listings and choose Walking for your real list. Sample items cannot be added."
-                : ""}
+            IST.{" "}
+            {shop
+              ? "Practice checkout only. No real orders or payments."
+              : "Sign in to practice checkout. No real orders."}
           </>
         ) : (
           "Approved vendors · approximate locations · Sunset deals from 7:30 to 9:30 pm IST"
@@ -288,7 +340,7 @@ export default function Browse({
             demo={demo}
             selected={current?.stall || ""}
             vendors={vendors}
-            choose={choose}
+            choose={detail}
             moving={demo && play}
           />
           {demo && (
@@ -302,8 +354,7 @@ export default function Browse({
                 key={v.stall}
                 aria-pressed={vendor === v.stall}
                 onClick={() => {
-                  clear();
-                  choose(v.stall);
+                  detail(v.stall);
                 }}
               >
                 {v.lng != null && v.lat != null
@@ -321,7 +372,7 @@ export default function Browse({
       )}
       {current && (
         <div className="detail">
-          <button onClick={clear}>All vendors</button>
+          <button onClick={back}>← Back to results</button>
           <h2>{current.stall}</h2>
           {current.area} ·{" "}
           {current.state === "Moving" && !play ? "Paused" : current.state}
@@ -411,60 +462,45 @@ export default function Browse({
                 />
               </>
             )}
-            <h3>{p.name}</h3>
-            <b>₹{Math.round((p.price * (100 - p.discount)) / 100)}</b> /{" "}
-            {p.unit} {p.discount > 0 && <del>₹{p.price}</del>}
+            <h3>
+              <button
+                className="itemTitle"
+                onClick={() => {
+                  detail(p.stall);
+                  document.querySelector(".browse")?.scrollIntoView();
+                }}
+              >
+                {p.name}
+              </button>
+            </h3>
+            <span>
+              <b>₹{Math.round((p.price * (100 - p.discount)) / 100)}</b> /{" "}
+              {p.unit} {p.discount > 0 && <del>₹{p.price}</del>}
+            </span>
             <small>
               {p.stock} available · {p.area}
             </small>
             <button
               className="stall"
               onClick={() => {
-                clear();
-                choose(p.stall);
+                detail(p.stall);
                 document.querySelector(".browse")?.scrollIntoView();
               }}
             >
               {p.stall} →
             </button>
+            {shop && shop.controls(p.id)}
+            {demo && signIn && (
+              <button className="addItem" onClick={() => signIn(p.name, true)}>
+                Sign in to practice
+              </button>
+            )}
             {!demo && signIn && (
               <button onClick={() => signIn(p.name)}>Sign in to reserve</button>
             )}
           </article>
         ))}
       </div>
-      {signIn && (
-        <nav className="guestNav" aria-label="Guest shortcuts">
-          <button
-            onClick={() => {
-              clear();
-              show(false);
-              window.scrollTo(0, 0);
-            }}
-          >
-            Browse
-          </button>
-          <button
-            onClick={() => {
-              show(true);
-              window.scrollTo(0, 0);
-            }}
-          >
-            Map
-          </button>
-          <button
-            onClick={() => {
-              clear();
-              show(false);
-              set("Sunset deals");
-              window.scrollTo(0, 0);
-            }}
-          >
-            Deals
-          </button>
-          <button onClick={() => signIn()}>Sign in</button>
-        </nav>
-      )}
     </section>
   );
 }

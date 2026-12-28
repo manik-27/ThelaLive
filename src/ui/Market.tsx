@@ -1,3 +1,4 @@
+import type { Shop } from "./Cart";
 import Browse from "./Browse";
 import type { Snapshot, Product } from "../market/model";
 import Radar from "./Radar";
@@ -6,6 +7,7 @@ import { dayIST, distance, sunset, type Point } from "../market/rules";
 import { number, field, type Actions } from "./fields";
 export default function Market({
   data,
+  shop,
   demo,
   intent,
   frm,
@@ -13,7 +15,7 @@ export default function Market({
   location,
   t,
   price,
-}: { data: Snapshot; demo?: boolean; intent?: string } & Pick<
+}: { shop: Shop; data: Snapshot; demo?: boolean; intent?: string } & Pick<
   Actions,
   "frm"
 > & {
@@ -24,12 +26,21 @@ export default function Market({
   }) {
   const [search, query] = useState(intent || ""),
     [filter, setFilter] = useState("All");
-  const [preview, change] = useState<boolean>();
+  const [stall, focus] = useState("");
+  const change = shop.switchTo;
   const empty = !data.products.some(
     (p) => p.stock > 0 && p.fresh_until >= dayIST(data.now),
   );
-  if (preview ?? (!demo && empty))
-    return <Browse standalone={demo} live={[]} close={() => change(false)} />;
+  if (shop.simulated)
+    return (
+      <Browse
+        initial={intent}
+        shop={shop}
+        standalone={demo}
+        live={[]}
+        close={() => change(false)}
+      />
+    );
   return (
     <>
       <div className="marketTop">
@@ -87,8 +98,14 @@ export default function Market({
         ))}
       </div>
       <Radar data={data} />
+      {stall && (
+        <button className="return" onClick={() => focus("")}>
+          ← Back to results
+        </button>
+      )}
       <div className="grid">
         {data.vendors
+          .filter((v) => !stall || v.id === stall)
           .filter(
             (v) =>
               filter === "All" ||
@@ -117,7 +134,15 @@ export default function Market({
                 <p className="market-label">
                   {v.kind} · {v.category}
                 </p>
-                <h2>{v.name}</h2>
+                <h2>
+                  {stall ? (
+                    v.name
+                  ) : (
+                    <button className="stallTitle" onClick={() => focus(v.id)}>
+                      {v.name} →
+                    </button>
+                  )}
+                </h2>
                 <p>
                   {v.area} ·{" "}
                   {v.rating
@@ -167,15 +192,7 @@ export default function Market({
                       {p.stock} available · Fresh until{" "}
                       {String(p.fresh_until).slice(0, 10)}
                     </p>
-                    {(demo || data.me.email_verified) &&
-                      p.stock > 0 &&
-                      p.fresh_until >= dayIST(data.now) &&
-                      frm(
-                        "hold",
-                        "Reserve for 15 minutes",
-                        [number("qty", "Quantity")],
-                        { id: p.id },
-                      )}
+                    {shop.controls(p.id)}
                   </article>
                 ))}
                 <details>

@@ -61,7 +61,13 @@ async function handle(req: NextRequest, post: boolean) {
     const db = await database(),
       token = req.cookies.get("thela_session")?.value || "";
     if (!post && req.nextUrl.searchParams.get("view") === "catalog")
-      return reply({ listings: await catalog(db, Date.now()) });
+      return reply({
+        listings: await db.transaction(async (tx) => {
+          const now = Date.now();
+          await expire(tx, now);
+          return catalog(tx, now);
+        }),
+      });
     if (post && action === "emailLink") {
       await consumeLink(db, fields);
       const res = reply({
@@ -149,10 +155,19 @@ async function handle(req: NextRequest, post: boolean) {
     }
     if (!token) return reply({ error: "Sign in required" }, 401);
     if (post) await limit(db, "write:" + (await digest(token)), 100, 60000);
+    if (post && action === "complete") {
+      const vendor = await db.transaction((tx) => actor(tx, token));
+      if (vendor?.role !== "vendor")
+        return reply({ error: "Vendor sign-in required" }, 403);
+      await limit(db, "pickup-check:" + vendor.id, 10, 60000);
+    }
     const result = await db.transaction(async (tx) => {
       const me = await actor(tx, token);
       if (!me) return reply({ error: "Sign in required" }, 401);
-      if (["hold", "request"].includes(action) && !me.email_verified)
+      if (
+        ["hold", "checkout", "request"].includes(action) &&
+        !me.email_verified
+      )
         return reply(
           {
             error:
@@ -185,7 +200,11 @@ async function handle(req: NextRequest, post: boolean) {
       }
       if (action === "product" && me.role === "vendor" && fields.picture)
         fields.picture = await photo(fields.picture);
-      if (action === "complaint" && me.role === "customer" && fields.evidence)
+      if (
+        ((action === "report" && me.role === "vendor") ||
+          (action === "complaint" && me.role === "customer")) &&
+        fields.evidence
+      )
         fields.evidence = await photo(fields.evidence);
       const t = Date.now();
       await expire(tx, t);

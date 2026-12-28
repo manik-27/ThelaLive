@@ -58,6 +58,13 @@ async function open() {
         await tx.exec(await readFile(path.resolve("db/004-email.sql"), "utf8"));
         await tx.exec("insert into migrations values(4)");
       }
+      if (
+        !(await tx.query("select version from migrations where version=5")).rows
+          .length
+      ) {
+        await tx.exec(await readFile(path.resolve("db/005-needs.sql"), "utf8"));
+        await tx.exec("insert into migrations values(5)");
+      }
     });
     return db;
   } catch (error) {

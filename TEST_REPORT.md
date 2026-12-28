@@ -87,3 +87,28 @@ Chrome at 390 × 844 checked Vercel deployment thelalive-ph60hpyw3 and Pages com
 
 Build, typecheck and targeted lint passed. Seven isolated Chrome tests passed covering all roles for email links, credential changes, code redemption and replay rejection, plus recovery visibility across registration and role changes.
 Public Chrome checks passed at 390 and 1280 px on thelalive.vercel.app, including switching from Vendor registration to Admin and back to Customer.
+
+## Shopping and planning release
+
+A disposable PGlite run passed 25 tests including account links, recovery fallback, 99 m and 101 m alert boundaries, cooldown, grouped checkout rollback, wrong/replayed/expired codes, fee negotiation, dispute ownership, unique feedback, demand thresholds and forecasting. A separate native PostgreSQL run passed 11 tests including nested cases. Synthetic tests covered a constant series with zero mean absolute error and a rising series where the previous week won with error 7. These are algorithm checks only.
+
+The local bounded smoke used a disposable native database and the catalog query, excluding HTTP and network latency.
+
+| Operation | Attempts | Parallel | Success | Expected conflicts | Unexpected errors | p50 ms | p95 ms | p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public catalog | 240 | 12 | 240 | 0 | 0 | 1.10 | 4.31 | 29.03 |
+| Last unit | 32 | 16 | 1 | 31 | 0 | 4.46 | 13.09 | 13.14 |
+
+The last-unit check ended with one hold and zero stock. Type checking and production builds passed. Lint had zero errors and two existing image-element warnings. The Next.js server file trace contained migration 005. Local email checks used captured links. No production load was generated.
+
+All 16 local Chrome journeys passed with one worker. They covered local customer, vendor and administrator sessions, registration constraints, email links, recovery, public Admin link visibility, a signed-in customer checkout and authenticated vendor handoff, wrong code rejection, private case resolution, guest denials, simulated cart separation, offline reload and the three-role independent demo. A separate 390 px signed-in and 1280 px static walkthrough exercised search, vendor detail, Back, quantity, logo, cart and simulated collection with zero practice writes. A screenshot review identified and prompted a header correction for sample pickups.
+
+After correcting the header, the signed-in sample test asserted SAMPLE PICKUPS. That test, the authenticated vendor handoff and the independent visit test all passed again on the rebuilt release.
+
+### Public release checks
+
+The staged Vercel production deployment thelalive-8hww8d745 returned a valid empty catalog before promotion. The public root and catalog then returned HTTP 200. The catalog contained zero live listings. Chrome checked 25 illustrated sample items, the guest cart sign-in prompt, search, vendor detail, Back, and continuation to practice sign-in with the selected product. The initial external check expected the live wording. It passed after asserting the separate practice wording. Anonymous hold and checkout attempts returned 401. Admin registration and recovery remained hidden across role switches at 390 and 1280 px. Customer and vendor controls remained visible. Blocking street tiles showed a labeled fallback with ten markers and selectable moving sample stops. The install control was visible. Offline reload, marker filtering and all 26 public cache entries passed.
+
+The GitHub Pages workflow for d44bb10 succeeded. The published needs.sql matched migration 005 byte for byte. With API requests blocked, Chrome at 390 px completed the independent Needs alert, cart, vendor plan and cold start, private meeting point, fee counteroffer and consent, arrival, wrong and valid code, report, feedback and admin visibility journey. There were zero API requests. At 1280 px the additional sample preview completed a two-unit cart, Back, logo, checkout and simulated collection with zero API writes.
+
+These public checks used no production account mutations or real reservations. Authenticated server workflows ran on isolated local fixtures. No live mail was sent for this upgrade.

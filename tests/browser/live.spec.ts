@@ -60,13 +60,30 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     await expect(
       seller.getByRole("heading", { name: /Carrots/ }),
     ).toBeVisible();
+    await expect(seller.getByText(/Insufficient history/)).toBeVisible();
     await buyer.goto("/");
     await buyer.getByLabel("Email").fill("verified-shopper@example.invalid");
     await buyer.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
     await buyer.getByRole("button", { name: "Sign in", exact: true }).click();
-    await buyer.getByRole("button", { name: "Reserve for 15 minutes" }).click();
-    await expect(buyer.getByRole("status")).toContainText("Pickup code");
-    const code = (await buyer.getByRole("status").innerText()).split(" ")[2];
+    const click = (name: string) =>
+      buyer.getByRole("button", { name, exact: true }).click();
+    await buyer.getByPlaceholder("Product, vendor or category").fill("Carrots");
+    await click("Add to Cart");
+    await click("Increase Carrots");
+    await buyer.locator(".cartBar").click();
+    await expect(buyer.getByText("Subtotal ₹64")).toBeVisible();
+    await click("← Back to market");
+    await expect(
+      buyer.getByPlaceholder("Product, vendor or category"),
+    ).toHaveValue("Carrots");
+    await buyer.locator(".brandHome").click();
+    await click("Cart");
+    await click("Estimate walk with my location");
+    await expect(buyer.getByText(/Approximate location in use/)).toBeVisible();
+    await click("Confirm pickup · ₹64");
+    const code = await buyer.locator(".notice code").innerText();
+    await expect(buyer.getByText(/Server status.*left/)).toBeVisible();
+    await click("← Back to market");
     await buyer.locator("summary").filter({ hasText: "Request visit" }).click();
     await buyer.getByLabel("Public meeting point").fill("Station gate");
     await buyer.getByRole("button", { name: "Request visit" }).click();
@@ -84,6 +101,11 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     );
     await seller.getByRole("button", { name: "Pickups", exact: true }).click();
     await seller.getByRole("button", { name: "Accept", exact: true }).click();
+    await seller.getByLabel("Pickup code").fill("incorrect");
+    await seller.getByRole("button", { name: "Complete", exact: true }).click();
+    await expect(
+      seller.getByText(/Check acceptance and pickup code/),
+    ).toBeVisible();
     await seller.getByLabel("Pickup code").fill(code);
     await seller.getByRole("button", { name: "Complete", exact: true }).click();
     await expect(seller.locator("article")).toContainText("completed");
