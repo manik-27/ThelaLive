@@ -733,3 +733,24 @@ nav.shopNav button span {
 .guestPrompt button {
   margin: 6px;
 }
+details:has(> summary) summary {
+  cursor: pointer;
+}
+.shelves article details {
+  position: relative;
+  font-size: 14px;
+  padding: 8px;
+}
+fieldset .chips label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+fieldset .chips input[type="checkbox"] {
+  width: 20px;
+  min-height: 20px;
+}
+.panel details div:has(> b) {
+  padding-block: 10px;
+  border-top: 1px solid #deded4;
+}

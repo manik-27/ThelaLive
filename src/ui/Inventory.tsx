@@ -1,5 +1,7 @@
 import type { Snapshot } from "../market/model";
 import Plan, { Discount } from "./Plan";
+import { draft } from "../market/shopping";
+import { RoutePlan } from "./ShoppingTools";
 import Voice from "./Voice";
 import Pricing from "./Pricing";
 import { useState } from "react";
@@ -23,6 +25,7 @@ export default function Inventory({
     offline: () => void;
   }) {
   const [dictated, setDictated] = useState("");
+  const parsed = draft(dictated);
   const me = data.me,
     own = data.vendors.find((v) => v.id === me.id),
     pickups = data.holds.filter((h) => h.state === "completed");
@@ -52,16 +55,17 @@ export default function Inventory({
               sharing.
             </span>
           </div>
+          <RoutePlan data={data} demo={demo} />
           <Plan data={data} area={own.area} demo={demo} />
           <details open>
             <summary>{t("Add product")}</summary>
             <Voice locale={locale} onName={setDictated} />
             <div key={dictated}>
               {frm("product", "Add product", [
-                field("name", "Name", dictated),
-                field("unit", "Unit", "kg"),
-                number("price", "Price"),
-                number("stock", "Quantity"),
+                field("name", "Name", parsed.name),
+                field("unit", "Unit", parsed.unit || "kg"),
+                number("price", "Price", parsed.price),
+                number("stock", "Quantity", parsed.qty),
                 field("date", "Fresh until", dayIST(data.now), "date"),
                 upload("picture", "Product photo"),
               ])}
@@ -99,6 +103,34 @@ export default function Inventory({
                     ],
                     { id: p.id },
                   )}
+                  <details>
+                    <summary>Current lot photo and time</summary>
+                    <p>
+                      Vendor statement only. Use a photo taken in the past seven
+                      days.{" "}
+                      {p.lot_time &&
+                        "Recorded " + new Date(p.lot_time).toLocaleString()}
+                    </p>
+                    {frm(
+                      "lot",
+                      "Publish lot",
+                      [
+                        {
+                          ...upload("picture", "Current lot photo"),
+                          optional: false,
+                        },
+                        field(
+                          "lotTime",
+                          "Lot photographed (IST)",
+                          new Date(data.now + 19800000)
+                            .toISOString()
+                            .slice(0, 16),
+                          "datetime-local",
+                        ),
+                      ],
+                      { id: p.id },
+                    )}
+                  </details>
                   <Pricing p={p} now={data.now} />
                   {risk && (
                     <p>

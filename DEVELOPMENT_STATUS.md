@@ -15,6 +15,9 @@
 | Private Needs alerts and area planning | Tested locally | Crossing, cooldown, location freshness, quantity and five-customer privacy threshold |
 | Vendor demand plan and evening pricing | Tested locally | Synthetic weekday series, time-ordered error, cold start and server price guards |
 | Pickup feedback, reports and warnings | Tested locally | Ownership, review deduplication, private evidence and human moderation |
+| Current lot and agreed corrections | Tested locally | Authenticated upload, display, revised price and quantity, substitution, rollback and single completion |
+| Weekly alerts and community stops | Tested locally | Opt-in recurrence and pause, active-day deduplication, expiry, threshold and ranking |
+| Inventory dictation and price comparison | Tested locally | Simulated voice callbacks, four-language parser, manual entry, pack conversions and mobile cart |
 | Android backend integration | Not started | Future client work |
 
 See [test report](TEST_REPORT.md) and [limitations](KNOWN_LIMITATIONS.md).
@@ -66,3 +69,9 @@ Paused before combined verification. Last full Chrome run had 13 passes and two 
 The historical pause above is superseded. Application checkpoint fd8442a was built on the existing Vercel project and the staged production catalog returned HTTP 200 before promotion. The live site is [ThelaLive](https://thelalive.vercel.app/). The [independent GitHub Pages demo](https://manik-27.github.io/ThelaLive/) is release d44bb10. Migration 005 is bundled in the server trace and runs transactionally before a successful catalog read. No production sample stock or customer orders were created.
 
 The customer, vendor and administrator workflows passed in isolated Chrome tests and the public independent demo. Public live checks covered entry, catalog availability, guest restrictions, role controls, sample navigation, map fallback and offline behavior. The catalog had no live listings during verification. Real handoff, outdoor GPS, device installation, real forecast accuracy and closed-browser push remain unverified for this release. See TEST_REPORT.md for scope.
+
+## Community and handoff release
+
+Application checkpoint ad24b7a is deployed on Vercel as thelalive-lnvsu7mcb. Pages release 5daf04a is independent. The prior application deployment thelalive-8hww8d745 and Pages commit d44bb10 remain available as rollback references. Migration 006 adds fields and a corrections table. Preserve those records on rollback. The older app cannot enforce pending corrections or weekly schedules, so reconcile outstanding proposals and protect weekly data before reverting.
+
+Public Chrome checks verified the guest and offline live experience and the simulated handoff on Pages. No production listings were available. The authenticated transaction, lot upload and role checks used disposable local fixtures. Physical speech, closed-browser delivery, real street conditions and a real vendor handoff remain unverified.

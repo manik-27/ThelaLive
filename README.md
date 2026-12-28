@@ -69,3 +69,10 @@ Use Home or the logo to start a new search. Choose a vendor, add products and ed
 For a visit, choose a single nearby vendor, estimate the walk in Cart and enter a safe public meeting point. Review the final fee in Requests. The vendor sees the description after you confirm. The timer continues during negotiation. A vendor can decline. Use Needs for opt-in stock alerts near a private point today. Keep the app open to see updates.
 
 In the [independent demo](https://manik-27.github.io/ThelaLive/), try Tomatoes from Rose Street Greens. Change Demo role to Vendor for the synthetic plan, Requests and Pickups. Switch back to Customer to confirm a quote or read a code. Reset demo clears the session.
+
+## Fresh stock and community tools
+
+- **Customer** — Open Needs to choose quantity, repeat days and an end date for a private 100 m alert. Leave days blank for today. Pause, resume or remove it at any time. Enter only a neighbourhood for optional planning. The selected time is a planning preference. Alerts cover the entire selected day.
+- **Market** — Open Compare pickup prices on a listing. In the independent demo, compare Metro Road Kirana tomatoes with Rose Street Greens. Choosing the other stall sets its quantity in the cart. Review the cart before confirming. Visit quotes and accepted fees belong to a specific pickup.
+- **At handoff** — In Pickups, inspect an accepted item before giving the code. Propose a substitution or corrected quantity and unit price. The vendor must agree in Pickups. Withdraw or decline to keep the original terms. The timer continues throughout.
+- **Vendor** — Open Suggested stops for community demand or Add product for an editable inventory draft. Say or type “Tomatoes 5 kg 40”, “टमाटर ५ किलो ४०”, “ಟೊಮೇಟೊ ೫ ಕೆಜಿ ೪೦” or “தக்காளி ௫ கிலோ ௪௦”. Check all fields and select Add product to publish. For existing products use Current lot photo and time. Publish only a produce photo you own without people or private details.

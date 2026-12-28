@@ -1,3 +1,4 @@
+import { equivalent } from "../market/shopping";
 import { ShopNav } from "./ShopNav";
 import type { Shop } from "./Cart";
 import { Diagram } from "./Diagram";
@@ -489,6 +490,29 @@ export default function Browse({
             >
               {p.stall} →
             </button>
+            {!demo && (
+              <details>
+                <summary>Compare pickup prices</summary>
+                <p>
+                  Whole packs for one {p.unit}. Visit fees unknown until quoted.
+                </p>
+                {live.flatMap((row) => {
+                  const qty = equivalent(p, row, 1);
+                  return qty && row.stock >= qty
+                    ? [
+                        <p key={row.id}>
+                          {row.stall} · {row.area} · ₹
+                          {qty *
+                            Math.round(
+                              (row.price * (100 - row.discount)) / 100,
+                            )}{" "}
+                          for {qty} {row.unit}
+                        </p>,
+                      ]
+                    : [];
+                })}
+              </details>
+            )}
             {shop && shop.controls(p.id)}
             {demo && signIn && (
               <button className="addItem" onClick={() => signIn(p.name, true)}>

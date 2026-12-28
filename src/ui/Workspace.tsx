@@ -10,6 +10,7 @@ import { field, number, select, upload } from "./fields";
 
 import { ShopNav } from "./ShopNav";
 import { useShopping } from "./Cart";
+import { Correction } from "./ShoppingTools";
 import Needs from "./Needs";
 import Guide from "./Guide";
 import Market from "./Market";
@@ -406,6 +407,16 @@ export default function Workspace({
                                 ).toLocaleTimeString()}
                               </p>
                               {me.role === "customer" && shop.walk(h.vendor)}
+                              {h.state === "accepted" &&
+                                me.role !== "admin" &&
+                                lines.map((line) => (
+                                  <Correction
+                                    key={line.id}
+                                    data={data}
+                                    h={line}
+                                    act={act}
+                                  />
+                                ))}
                               <Pickup data={data} h={h} demo={demo}>
                                 {me.role === "customer" && shop.codes[h.id] && (
                                   <div className="notice">
@@ -443,8 +454,13 @@ export default function Workspace({
                                           h.state === "held" &&
                                           btn("accept", "Accept", { id: h.id })}
                                         {btn("reject", "Reject", { id: h.id })}
-                                        {(!visit ||
-                                          visit.state === "arrived") &&
+                                        {!lines.some((l) =>
+                                          data.changes.some(
+                                            (c) => c.pickup === l.id,
+                                          ),
+                                        ) &&
+                                          (!visit ||
+                                            visit.state === "arrived") &&
                                           h.state === "accepted" &&
                                           frm(
                                             "complete",

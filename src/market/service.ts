@@ -1,5 +1,5 @@
 import { markdown } from "./plan";
-import { checkNeeds } from "./needs";
+import { activeNeed, checkNeeds } from "./needs";
 import { z } from "zod";
 import type { Transaction } from "./sql";
 import type {
@@ -88,15 +88,26 @@ export async function snapshot(
             [me.id, now - 43 * 86400000],
           )
         : [],
+    changes: await q(
+      `select c.id,c.pickup,c.replacement,c.qty,c.price,c.state,p.name,p.unit from corrections c join holds h on h.id=c.pickup join products p on p.id=c.replacement where c.state='pending' and h.state='accepted' and (h.buyer=$1 or p.vendor=$1)`,
+      [me.id],
+    ),
+    stops:
+      me.role === "vendor"
+        ? await q(
+            `select n.name,n.unit,n.period,n.plan_area area,sum(n.qty)::int qty from needs n join users u on n.owner=u.id and not u.disabled and u.email_verified join vendors v on v.id=$2 and v.status='approved' where ${activeNeed} and exists(select 1 from vendors a where a.status='approved' and lower(a.area)=n.plan_area) group by n.name,n.unit,n.period,n.plan_area having count(distinct n.owner)>=5`,
+            [dayIST(now), me.id],
+          )
+        : [],
     signals:
       me.role === "vendor"
         ? await q(
-            `select n.name,n.unit,n.plan_area area,sum(n.qty)::int qty from needs n join users u on n.owner=u.id and not u.disabled and u.email_verified join vendors v on v.id=$1 and v.status='approved' and lower(v.area)=n.plan_area where n.day=$2 group by n.name,n.unit,n.plan_area having count(distinct n.owner)>=5`,
+            `select n.name,n.unit,n.plan_area area,sum(n.qty)::int qty from needs n join users u on n.owner=u.id and not u.disabled and u.email_verified join vendors v on v.id=$1 and v.status='approved' and lower(v.area)=n.plan_area where ${activeNeed.replaceAll("$1", "$2")} group by n.name,n.unit,n.plan_area having count(distinct n.owner)>=5`,
             [me.id, dayIST(now)],
           )
         : [],
     needs: await q(
-      "select id,name,qty,unit,label from needs where owner=$1 and day=$2",
+      "select id,name,qty,unit,label,weekdays,day,period,enabled from needs where owner=$1 and day>=$2",
       [me.id, dayIST(now)],
     ),
     addresses: await q(
@@ -341,6 +352,23 @@ export async function command(
         [me.id],
       );
       break;
+    case "lot": {
+      role("vendor");
+      const stamp = Date.parse(str("lotTime") + "+05:30");
+      const picture = image("picture");
+      requireThat(
+        picture &&
+          Number.isFinite(stamp) &&
+          stamp <= t &&
+          stamp >= t - 7 * 86400000,
+        "Provide a lot photo and time from the past week (IST)",
+      );
+      await changed(
+        "update products set picture=$3,lot_time=$4 where id=$1 and vendor=$2 and exists(select 1 from vendors where id=$2 and status='approved')",
+        [id(), me.id, picture, new Date(stamp).toISOString()],
+      );
+      break;
+    }
     case "product": {
       role("vendor");
       const qty = num("stock");
@@ -482,6 +510,102 @@ export async function command(
         receipts.map(({ id, code, expires }) => ({ id, code, expires })),
       );
     }
+    case "correct":
+    case "decideCorrection": {
+      const propose = action === "correct";
+      const h = (
+        await q<Hold>(
+          "select h.*,p.vendor from holds h join products p on p.id=h.product join vendors v on v.id=p.vendor where h.id=$1 and v.status='approved' and h.state='accepted' and h.expires>$2 for update of h",
+          [id(), t],
+        )
+      ).rows[0];
+      requireThat(h, "Accepted, unexpired pickup required");
+      const buyer = me.role === "customer" && h.buyer === me.id,
+        seller = me.role === "vendor" && h.vendor === me.id;
+      if (propose) {
+        requireThat(buyer, "Customer only");
+        await changed(
+          `insert into corrections(pickup,replacement,qty,price,stamp) select $1,id,$4,$5,$6 from products where id=$2 and vendor=$3 and fresh_until>=$7::date on conflict do nothing`,
+          [
+            id(),
+            num("product", 2147483647, 1),
+            h.vendor,
+            num("qty", 100, 1),
+            num("price", 100000, 1),
+            t,
+            dayIST(t),
+          ],
+        );
+        await note(tx, h.vendor, "Review requested change in Pickups #" + id());
+      } else {
+        const approve = f.approve === true;
+        requireThat(
+          seller || (buyer && !approve),
+          "Vendor confirmation required",
+        );
+        const c = (
+          await q<{ replacement: number; qty: number; price: number }>(
+            "update corrections set state=$3 where id=$1 and pickup=$2 and state='pending' returning replacement,qty,price",
+            [
+              num("change", 2147483647, 1),
+              id(),
+              approve ? "approved" : "declined",
+            ],
+          )
+        ).rows[0];
+        requireThat(c, "Proposal closed");
+        if (approve) {
+          await q(
+            "select id from products where id in ($1,$2) order by id for update",
+            [h.product, c.replacement],
+          );
+          await q("update products set stock=stock+$2 where id=$1", [
+            h.product,
+            h.qty,
+          ]);
+          await changed(
+            "update products set stock=stock-$2 where id=$1 and vendor=$3 and stock>=$2 and fresh_until>=$4::date",
+            [c.replacement, c.qty, h.vendor, dayIST(t)],
+          );
+          await changed(
+            "update holds set product=$2,qty=$3,price=$4 where id=$1",
+            [id(), c.replacement, c.qty, c.price],
+          );
+          await audit(
+            "Pickup #" +
+              id() +
+              " agreed change " +
+              h.product +
+              " x" +
+              h.qty +
+              " @" +
+              h.price +
+              " to " +
+              c.replacement +
+              " x" +
+              c.qty +
+              " @" +
+              c.price,
+          );
+        }
+        await note(
+          tx,
+          seller ? h.buyer : h.vendor,
+          "Pickup #" + id() + (approve ? " corrected" : " change dismissed"),
+        );
+      }
+      await event(
+        tx,
+        id(),
+        propose
+          ? "change requested"
+          : f.approve === true
+            ? "change approved"
+            : "change declined",
+        t,
+      );
+      break;
+    }
     case "accept":
     case "cancel":
     case "reject":
@@ -518,6 +642,16 @@ export async function command(
         ),
         "Hold is closed or expired",
       );
+      if (action === "complete")
+        requireThat(
+          !(
+            await q(
+              "select 1 from corrections c join holds h on h.id=c.pickup where h.digest=$1 and h.buyer=$2 and c.state='pending'",
+              [h.digest, h.buyer],
+            )
+          ).rows.length,
+          "Resolve changes before handoff",
+        );
       const visit = (
         await q("select * from offers where pickup=$1 for update", [h.id])
       ).rows[0];
@@ -564,19 +698,39 @@ export async function command(
       );
       break;
     }
+    case "toggleNeed":
+      role("customer");
+      await changed("update needs set enabled=$3 where id=$1 and owner=$2", [
+        id(),
+        me.id,
+        z.boolean().parse(f.enabled),
+      ]);
+      await checkNeeds(tx, t, undefined, me.id);
+      break;
     case "need": {
       role("customer");
       requireThat(f.consent === true, "Opt in to location alerts first.");
       const qty = num("qty", 100, 1);
+      const days = z
+        .string()
+        .regex(/^[0-6]{0,7}$/)
+        .parse(f.days ?? "");
+      const end = days ? z.iso.date().parse(f.end) : dayIST(t);
+      requireThat(
+        end >= dayIST(t) && end <= dayIST(t + 90 * 86400000),
+        "Choose an end date within 90 days",
+      );
+      const period = z
+        .enum(["Any time", "Morning", "Afternoon", "Evening"])
+        .parse(f.period ?? "Any time");
       if (f.id)
-        await changed("update needs set qty=$3 where owner=$1 and id=$2", [
-          me.id,
-          id(),
-          qty,
-        ]);
+        await changed(
+          "update needs set qty=$3,weekdays=$4,day=$5,period=$6 where owner=$1 and id=$2",
+          [me.id, id(), qty, days, end, period],
+        );
       else
         await q(
-          "insert into needs(owner,name,unit,qty,lat,lng,label,day,plan_area) values($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict(owner,name,unit) do update set plan_area=excluded.plan_area,qty=excluded.qty,lat=excluded.lat,lng=excluded.lng,label=excluded.label,day=excluded.day",
+          "insert into needs(owner,name,unit,qty,lat,lng,label,day,plan_area,weekdays,period) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) on conflict(owner,name,unit) do update set enabled=true,weekdays=excluded.weekdays,period=excluded.period,plan_area=excluded.plan_area,qty=excluded.qty,lat=excluded.lat,lng=excluded.lng,label=excluded.label,day=excluded.day",
           [
             me.id,
             str("name", 60).toLowerCase(),
@@ -585,8 +739,10 @@ export async function command(
             coord("lat", 90),
             coord("lng", 180),
             str("label", 50),
-            dayIST(t),
+            end,
             f.planArea ? str("planArea", 80).toLowerCase() : null,
+            days,
+            period,
           ],
         );
       await checkNeeds(tx, t, undefined, me.id);

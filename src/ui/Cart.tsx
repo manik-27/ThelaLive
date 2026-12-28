@@ -578,6 +578,7 @@ export function useShopping(
     switchTo,
     practice,
     controls,
+    edit,
     panel,
     receipts,
     codes,

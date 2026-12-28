@@ -65,6 +65,15 @@ async function open() {
         await tx.exec(await readFile(path.resolve("db/005-needs.sql"), "utf8"));
         await tx.exec("insert into migrations values(5)");
       }
+      if (
+        !(await tx.query("select version from migrations where version=6")).rows
+          .length
+      ) {
+        await tx.exec(
+          await readFile(path.resolve("db/006-market.sql"), "utf8"),
+        );
+        await tx.exec("insert into migrations values(6)");
+      }
     });
     return db;
   } catch (error) {

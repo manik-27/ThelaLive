@@ -61,6 +61,23 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
       seller.getByRole("heading", { name: /Carrots/ }),
     ).toBeVisible();
     await expect(seller.getByText(/Insufficient history/)).toBeVisible();
+    await seller.getByText("Current lot photo and time").click();
+    await seller
+      .getByLabel("Current lot photo", { exact: true })
+      .setInputFiles({
+        name: "lot.png",
+        mimeType: "image/png",
+        buffer: await seller
+          .evaluate(() => {
+            const c = document.createElement("canvas");
+            c.width = 10;
+            c.height = 10;
+            return c.toDataURL().split(",")[1];
+          })
+          .then((s) => Buffer.from(s, "base64")),
+      });
+    await seller.getByRole("button", { name: "Publish lot" }).click();
+    await expect(seller.getByText(/Recorded/).first()).toBeVisible();
     await buyer.goto("/");
     await buyer.getByLabel("Email").fill("verified-shopper@example.invalid");
     await buyer.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
@@ -68,6 +85,7 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     const click = (name: string) =>
       buyer.getByRole("button", { name, exact: true }).click();
     await buyer.getByPlaceholder("Product, vendor or category").fill("Carrots");
+    await expect(buyer.getByText(/Vendor-provided lot photo/)).toBeVisible();
     await click("Add to Cart");
     await click("Increase Carrots");
     await buyer.locator(".cartBar").click();
@@ -101,6 +119,18 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     );
     await seller.getByRole("button", { name: "Pickups", exact: true }).click();
     await seller.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(seller.getByLabel("Pickup code")).toBeVisible();
+    await buyer.reload();
+    await click("Pickups");
+    await buyer.getByText(/Inspect Carrots/).click();
+    await buyer.getByLabel("New quantity").fill("1");
+    await buyer.getByLabel(/Agreed unit price/).fill("30");
+    await click("Propose change");
+    await expect(buyer.getByText(/Proposed for/)).toBeVisible();
+    await seller.reload();
+    await seller.getByRole("button", { name: "Pickups", exact: true }).click();
+    await seller.getByRole("button", { name: "Agree and update hold" }).click();
+    await expect(seller.locator("article")).toContainText("Items ₹30");
     await seller.getByLabel("Pickup code").fill("incorrect");
     await seller.getByRole("button", { name: "Complete", exact: true }).click();
     await expect(

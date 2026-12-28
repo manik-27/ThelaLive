@@ -29,6 +29,7 @@ async function init() {
   await db.exec(await load("./recovery.sql"));
   await db.exec(await load("./email.sql"));
   await db.exec(await load("./needs.sql"));
+  await db.exec(await load("./upgrade.sql"));
   await db.exec(await load("./seed.sql"));
   await db.transaction(async (tx) => {
     const buyer = (
@@ -62,7 +63,25 @@ function Demo() {
             [12.922 + 0.00015 * Math.sin((Date.now() - start) / 20000), t],
           );
           const result = await snapshot(tx, me, t);
-          if (me.role === "vendor") result.sales.push(...examples(t));
+          if (me.role === "vendor") {
+            result.sales.push(...examples(t));
+            result.stops.push(
+              {
+                name: "tomatoes",
+                unit: "kg",
+                qty: 12,
+                period: "Morning",
+                area: "Pattanagere",
+              },
+              {
+                name: "coriander",
+                unit: "bunch",
+                qty: 30,
+                period: "Evening",
+                area: "Metro Road",
+              },
+            );
+          }
           return result;
         });
       },

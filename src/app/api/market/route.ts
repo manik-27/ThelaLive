@@ -198,7 +198,11 @@ async function handle(req: NextRequest, post: boolean) {
         ]);
         return reply({ message: "Removed" });
       }
-      if (action === "product" && me.role === "vendor" && fields.picture)
+      if (
+        ["product", "lot"].includes(action) &&
+        me.role === "vendor" &&
+        fields.picture
+      )
         fields.picture = await photo(fields.picture);
       if (
         ((action === "report" && me.role === "vendor") ||

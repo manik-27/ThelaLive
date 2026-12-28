@@ -32,6 +32,7 @@ export type Product = {
   fresh_until: string;
   listed: number;
   picture: string;
+  lot_time?: string;
   discount: number;
   deal_day: string;
   demand: number | null;
@@ -72,8 +73,19 @@ export type Offer = {
   state: string;
 };
 export type Snapshot = {
-  sales:import("./plan").Sale[];
-  signals:import("./plan").Signal[];
+  sales: import("./plan").Sale[];
+  changes: {
+    id: number;
+    pickup: number;
+    replacement: number;
+    name: string;
+    unit: string;
+    qty: number;
+    price: number;
+    state: string;
+  }[];
+  stops: (import("./plan").Signal & { period: string })[];
+  signals: import("./plan").Signal[];
   feedback: {
     pickup: number;
     stars: number;
@@ -84,6 +96,10 @@ export type Snapshot = {
     vendor: string;
   }[];
   needs: {
+    weekdays: string;
+    day: string;
+    enabled: boolean;
+    period: string;
     id: number;
     name: string;
     unit: string;

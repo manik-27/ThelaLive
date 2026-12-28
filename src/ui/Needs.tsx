@@ -1,3 +1,55 @@
+import { dayIST } from "../market/rules";
+function schedule(form: HTMLFormElement) {
+  const f = new FormData(form);
+  return {
+    days: f.getAll("days").join(""),
+    end: String(f.get("end")),
+    period: String(f.get("period")),
+  };
+}
+function Weekly({ now, n }: { now: number; n?: Snapshot["needs"][number] }) {
+  return (
+    <fieldset>
+      <legend>Repeat weekly · optional</legend>
+      <p>
+        Choose days to retain your private point until the end date. Leave all
+        unchecked for today only. No automatic orders.
+      </p>
+      <div className="chips">
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => (
+          <label key={d}>
+            <input
+              type="checkbox"
+              name="days"
+              value={i}
+              defaultChecked={n?.weekdays.includes(String(i))}
+            />
+            {d}
+          </label>
+        ))}
+      </div>
+      <label>
+        Repeat through (IST)
+        <input
+          type="date"
+          name="end"
+          min={dayIST(now)}
+          max={dayIST(now + 90 * 86400000)}
+          defaultValue={n?.weekdays ? n.day : dayIST(now + 28 * 86400000)}
+          required
+        />
+      </label>
+      <label>
+        Preferred planning time (alerts run all day)
+        <select name="period" defaultValue={n?.period}>
+          {["Any time", "Morning", "Afternoon", "Evening"].map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+    </fieldset>
+  );
+}
 import { useState } from "react";
 import type { Snapshot, Fields } from "../market/model";
 export default function Needs({
@@ -15,7 +67,8 @@ export default function Needs({
       <summary>Needs alerts · within 100 m</summary>
       <p>
         Match a vendor’s exact item name, unit and minimum stock today. Check
-        Notifications while online. Expires at midnight in India.
+        Notifications while online. Daily alerts expire at midnight IST unless
+        you choose repeat days.
       </p>
       <form
         onSubmit={(e) => {
@@ -23,9 +76,10 @@ export default function Needs({
           const fields = Object.fromEntries(
             new FormData(e.currentTarget),
           ) as Record<string, string>;
+          const repeat = schedule(e.currentTarget);
           function save(lat: number, lng: number) {
             set("");
-            void act("need", { ...fields, lat, lng, consent: true });
+            void act("need", { ...fields, ...repeat, lat, lng, consent: true });
           }
           if (demo) return save(12.922, 77.499);
           set("Checking location…");
@@ -74,7 +128,7 @@ export default function Needs({
           <input type="checkbox" required />
           {demo
             ? "Use fictional point"
-            : "Save my current location privately for this alert today"}
+            : "Save my current location privately for this alert and selected repeat days"}
         </label>
         <label>
           Optional planning area
@@ -88,6 +142,7 @@ export default function Needs({
           Enter an area to include quantity in local planning totals with at
           least five verified customers. Your location stays private.
         </small>
+        <Weekly now={data.now} />
         <button>Save alert</button>
       </form>
       <p>{hint}</p>
@@ -98,6 +153,7 @@ export default function Needs({
             e.preventDefault();
             void act("need", {
               id: n.id,
+              ...schedule(e.currentTarget),
               consent: true,
               qty: Number(new FormData(e.currentTarget).get("qty")),
             });
@@ -114,7 +170,17 @@ export default function Needs({
               required
             />
           </label>
-          <button>Update quantity</button>
+          <Weekly now={data.now} n={n} />
+          <p>
+            {n.enabled ? "Active" : "Paused"} · through {n.day}
+          </p>
+          <button>Update quantity and schedule</button>
+          <button
+            type="button"
+            onClick={() => act("toggleNeed", { id: n.id, enabled: !n.enabled })}
+          >
+            {n.enabled ? "Pause alert" : "Resume alert"}
+          </button>
           <button type="button" onClick={() => act("dropNeed", { id: n.id })}>
             Remove alert
           </button>

@@ -45,6 +45,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
   await execute(await readFile("demo/seed.sql", "utf8"));
   await execute(await readFile("db/004-email.sql", "utf8"));
   await execute(await readFile("db/005-needs.sql", "utf8"));
+  await execute(await readFile("db/006-market.sql", "utf8"));
   assert.equal(
     (await db.query("select id from users where not email_verified")).rows
       .length,
@@ -357,6 +358,90 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
     },
   );
   await t.test(
+    "weekly consent, pause, repeated days, dedup and expiry",
+    async () => {
+      const point = { lat: 12.922, lng: 77.499 };
+      const alert = async () =>
+        (await state(buyer)).notes.filter((n) => n.message.startsWith("Nearby"))
+          .length;
+      const before = await alert();
+      await act(vendor, "online", point);
+      await act(buyer, "need", {
+        ...point,
+        consent: true,
+        name: "Tomatoes",
+        qty: 1,
+        unit: "kg",
+        label: "Private",
+        days: "56",
+        end: "2026-12-31",
+      });
+      const id = (await state(buyer)).needs[0].id;
+      await act(vendor, "online", point);
+      assert.equal(await alert(), before + 1);
+      await assert.rejects(act(other, "toggleNeed", { id, enabled: false }));
+      await act(buyer, "toggleNeed", { id, enabled: false });
+      const next = (d: number, who: Actor, a: string, f: Fields) =>
+        db.transaction((tx) => command(tx, who, a, f, now + d * 86400000));
+      await next(1, vendor, "online", point);
+      assert.equal(await alert(), before + 1);
+      await next(1, buyer, "toggleNeed", { id, enabled: true });
+      await next(1, vendor, "online", point);
+      await next(2, vendor, "online", point);
+      assert.equal(await alert(), before + 2);
+      await db.transaction((tx) => expire(tx, now + 7 * 86400000));
+      assert.equal((await state(buyer)).needs.length, 0);
+      await act(vendor, "online", point);
+    },
+  );
+  await t.test(
+    "customer proposal, substitution rollback, concurrent agreement and expiry",
+    async () => {
+      const stock = async (id: number) =>
+        (await state(buyer)).products.find((p) => p.id === id)!.stock;
+      const a = await stock(1),
+        b = await stock(2);
+      const receipt = await act(buyer, "hold", { id: 1, qty: 1 });
+      const { id, expires } = (await state(buyer)).holds[0];
+      await act(vendor, "accept", { id });
+      const request = { id, product: 2, qty: 100, price: 11 };
+      await assert.rejects(act(other, "correct", request));
+      await assert.rejects(act(buyer, "correct", { ...request, product: 3 }));
+      await act(buyer, "correct", request);
+      const choice = async () => ({
+        id,
+        change: (await state(vendor)).changes[0].id,
+        approve: true,
+      });
+      const failed = await choice();
+      await assert.rejects(act(buyer, "decideCorrection", failed));
+      await assert.rejects(act(other, "decideCorrection", failed));
+      await assert.rejects(act(vendor, "decideCorrection", failed));
+      await assert.rejects(
+        act(vendor, "complete", { id, code: receipt.split(" ")[2] }),
+      );
+      assert.equal(await stock(1), a - 1);
+      assert.equal(await stock(2), b);
+      await act(buyer, "decideCorrection", { ...failed, approve: false });
+      await act(buyer, "correct", { ...request, qty: 2 });
+      const ok = await choice();
+      const attempts = await Promise.allSettled([
+        act(vendor, "decideCorrection", ok),
+        act(vendor, "decideCorrection", ok),
+      ]);
+      assert.equal(attempts.filter((r) => r.status === "fulfilled").length, 1);
+      const h = (await state(buyer)).holds[0];
+      assert.deepEqual(
+        [h.product, h.qty, h.price, h.expires],
+        [2, 2, 11, expires],
+      );
+      assert.equal(await stock(1), a);
+      assert.equal(await stock(2), b - 2);
+      await db.transaction((tx) => expire(tx, Number(expires)));
+      assert.equal(await stock(2), b);
+    },
+  );
+  await t.test(
     "area demand threshold, sale attribution and explicit markdown approval",
     async () => {
       const product = (await state(vendor)).products.find((p) => p.id === 1)!;
@@ -371,6 +456,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
    insert into needs(owner,name,unit,qty,lat,lng,label,day,plan_area)
    select id,'onions','kg',2,12,77,'Private','2026-12-25','pattanagere' from users where name='Area QA'`);
       assert.deepEqual((await state(vendor)).signals, []);
+      assert.deepEqual((await state(vendor)).stops, []);
       await execute(
         "update users set email_verified=true where name='Area QA'",
       );
@@ -378,6 +464,16 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
         { name: "onions", unit: "kg", area: "pattanagere", qty: 10 },
       ]);
       assert.deepEqual((await state(other)).signals, []);
+      assert.deepEqual((await state(vendor)).stops, [
+        {
+          name: "onions",
+          unit: "kg",
+          area: "pattanagere",
+          qty: 10,
+          period: "Any time",
+        },
+      ]);
+      assert.deepEqual((await state(buyer)).stops, []);
       assert.deepEqual((await state(buyer)).signals, []);
       const deal = {
         id: 1,

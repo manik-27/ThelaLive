@@ -1,3 +1,4 @@
+import { Compare } from "./ShoppingTools";
 import type { Shop } from "./Cart";
 import Browse from "./Browse";
 import type { Snapshot, Product } from "../market/model";
@@ -189,10 +190,25 @@ export default function Market({
                       {price(p) < p.price && <del>₹{p.price}</del>}
                     </p>
                     <p>
-                      {p.stock} available · Fresh until{" "}
+                      Vendor-listed · {p.stock} available · Fresh until{" "}
                       {String(p.fresh_until).slice(0, 10)}
                     </p>
+                    {p.lot_time && (
+                      <p>
+                        Vendor-provided lot photo ·{" "}
+                        {new Date(p.lot_time).toLocaleString()}. Inspect at
+                        handoff. Freshness is unverified.
+                      </p>
+                    )}
                     {shop.controls(p.id)}
+                    <Compare
+                      data={data}
+                      p={p}
+                      pos={pos}
+                      price={price}
+                      add={shop.edit}
+                      demo={demo}
+                    />
                   </article>
                 ))}
                 <details>

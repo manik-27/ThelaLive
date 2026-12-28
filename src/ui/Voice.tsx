@@ -38,13 +38,15 @@ export default function Voice({
     r.lang = ["en-IN", "hi-IN", "kn-IN", "ta-IN"][locale];
     r.onresult = (e) => {
       onName(e.results[0][0].transcript);
-      setMessage("Review the name and stock before adding the product.");
+      setMessage(
+        "Review name, quantity, unit and price. Confirm with Add product.",
+      );
     };
     r.onerror = () =>
-      setMessage("Voice input unavailable. Use the stock form.");
+      setMessage("Voice unavailable or permission denied. Use the stock form.");
     try {
       r.start();
-      setMessage("Listening for the product name…");
+      setMessage("Listening for name, quantity, unit and price…");
     } catch {
       r.onerror();
     }
@@ -52,8 +54,20 @@ export default function Voice({
   return (
     <>
       <button type="button" onClick={listen}>
-        Dictate product name
+        Dictate inventory
       </button>
+      <p>
+        Say the product, quantity, unit and unit price in the selected language.
+        Example “Tomatoes 5 kg 40”. Review the draft before choosing Add
+        product.
+      </p>
+      <label>
+        Or type a draft
+        <input
+          onChange={(e) => onName(e.target.value)}
+          placeholder="Tomatoes 5 kg 40"
+        />
+      </label>
       <p role="status">{message}</p>
     </>
   );

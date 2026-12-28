@@ -21,7 +21,7 @@ test("independent mobile needs, visit quote, handoff, feedback and vendor plan",
   await page.getByRole("searchbox").fill("Tomatoes");
   await page
     .locator("section.panel")
-    .filter({ hasText: "Rose Street Greens" })
+    .filter({ has: page.getByRole("heading", { name: "Rose Street Greens" }) })
     .getByRole("button", { name: "Add to Cart" })
     .click();
   await expect(page.locator(".shopNav span")).toHaveText("1");
