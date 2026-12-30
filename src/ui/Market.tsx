@@ -1,5 +1,5 @@
 import { sampleStart } from "../../demo/movement";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Listing } from "../market/catalog";
 import type { Snapshot, Product } from "../market/model";
 import { dayIST, pickupWindow, type Point } from "../market/rules";
@@ -11,7 +11,9 @@ import Radar from "./Radar";
 
 const start = sampleStart;
 type Signed = {
-  save: (name: string) => void;
+  searching?: boolean;
+  favourite: (id: number, remove: boolean) => void;
+  save: (name: string, unit: string) => void;
   data: Snapshot;
   shop: Shop;
   frm: Actions["frm"];
@@ -70,8 +72,16 @@ export function Directory({
     [deals, filter] = useState(false),
     [point, set] = useState<Point>(),
     [hint, message] = useState("");
+  useEffect(() => {
+    const restore = (e: PopStateEvent) => choose(e.state?.stallKey || "");
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
   const origin = demo ? start : signed?.pos || point;
-  const all = [...new Map(rows.map((r) => [r.key, r])).values()];
+  const pool = deals
+    ? rows.filter((p) => p.stock > 0 && p.discount > 0 && net(p) < p.price)
+    : rows;
+  const all = [...new Map(pool.map((r) => [r.key, r])).values()];
   const selected = all.find((v) => v.key === stall);
   const match = (p: Listing) =>
     (!deals || p.discount > 0) &&
@@ -80,8 +90,8 @@ export function Directory({
       .toLowerCase()
       .includes(search.trim().toLowerCase());
   const visible = selected
-    ? rows.filter((p) => p.key === stall)
-    : rows.filter(match);
+    ? pool.filter((p) => p.key === stall)
+    : pool.filter(match);
   const sellers = all.filter((v) => visible.some((p) => p.key === v.key));
   function walk(v: Listing) {
     const w = pickupWindow(
@@ -120,6 +130,9 @@ export function Directory({
     );
   }
   function open(key: string, pin = false) {
+    if (key && !stall)
+      history.pushState({ ...history.state, stallKey: key }, "");
+    else history.replaceState({ ...history.state, stallKey: key }, "");
     choose(key);
     if (
       demo &&
@@ -193,11 +206,30 @@ export function Directory({
           <button
             className="return save"
             disabled={signed.data.items.some((i) => i.name === p.name)}
-            onClick={() => signed.save(p.name)}
+            onClick={() => signed.save(p.name, p.unit)}
           >
             {signed.data.items.some((i) => i.name === p.name)
-              ? "Saved to shopping list ✓"
-              : "Save to shopping list"}
+              ? signed.t("Saved to shopping list ✓")
+              : signed.t("Save to shopping list")}
+          </button>
+        )}
+        {signed && (
+          <button
+            className="heart"
+            aria-label={
+              (signed.data.favourites?.some((x) => x.id === p.id)
+                ? "Remove from wishlist "
+                : "Save to wishlist ") + p.name
+            }
+            aria-pressed={!!signed.data.favourites?.some((x) => x.id === p.id)}
+            onClick={() =>
+              signed.favourite(
+                p.id,
+                !!signed.data.favourites?.some((x) => x.id === p.id),
+              )
+            }
+          >
+            {signed.data.favourites?.some((x) => x.id === p.id) ? "♥" : "♡"}
           </button>
         )}
         {signed && product && (
@@ -224,10 +256,9 @@ export function Directory({
               byItem(!!i);
               choose("");
               query("");
-              filter(false);
             }}
           >
-            {name}
+            {signed?.t(name) || name}
           </button>
         ))}
       </div>
@@ -248,13 +279,15 @@ export function Directory({
           }}
         />
         <button
+          aria-label={signed?.t("Sunset Deals")}
           aria-pressed={deals}
           onClick={() => {
             filter(!deals);
+            if (!deals) byItem(true);
             choose("");
           }}
         >
-          Sunset Deals
+          {signed?.t("Sunset Deals") || "Sunset Deals"} · {deals ? "ON" : "OFF"}
         </button>
         {!demo && <button onClick={locate}>Find nearby vendors</button>}
       </div>
@@ -275,20 +308,37 @@ export function Directory({
         </div>
       ) : (
         <>
-          <Radar
-            key={String(items || !!search)}
-            expanded={!!demo && !items && !search}
-            vendors={all}
-            origin={origin}
-            demo={demo}
-            selected={stall}
-            choose={(key) => open(key, true)}
-            inventory
-          />
+          {!deals && signed?.searching && demo && !selected && !search && (
+            <div className="suggestions">
+              {["Tomatoes", "Bananas", "Spinach"].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    byItem(true);
+                    query(s);
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          {!signed?.searching && !deals && (
+            <Radar
+              key={String(items || !!search)}
+              expanded={!!demo && !items && !search}
+              vendors={all}
+              origin={origin}
+              demo={demo}
+              selected={stall}
+              choose={(key) => open(key, true)}
+              inventory
+            />
+          )}
           <div className="results">
             {selected ? (
               <>
-                <button className="return" onClick={() => choose("")}>
+                <button className="return" onClick={() => open("")}>
                   ← Back to results
                 </button>
                 <h2>{selected.stall}</h2>
@@ -331,7 +381,7 @@ export function Directory({
             ) : (
               <div className="stalls">
                 {sellers.map((v) => {
-                  const goods = rows.filter((p) => p.key === v.key);
+                  const goods = pool.filter((p) => p.key === v.key);
                   return (
                     <button
                       className="stallCard"
@@ -364,7 +414,11 @@ export function Directory({
               </div>
             )}
             {!visible.length && (
-              <p>No matches. Try another search or turn off the deal filter.</p>
+              <p>
+                {deals
+                  ? "No discounted items match right now."
+                  : "No matches. Try another search."}
+              </p>
             )}
           </div>
         </>

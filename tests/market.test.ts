@@ -46,6 +46,7 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
   await execute(await readFile("db/004-email.sql", "utf8"));
   await execute(await readFile("db/005-needs.sql", "utf8"));
   await execute(await readFile("db/006-market.sql", "utf8"));
+  await execute(await readFile("db/007-lists.sql", "utf8"));
   assert.equal(
     (await db.query("select id from users where not email_verified")).rows
       .length,

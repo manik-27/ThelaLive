@@ -7,6 +7,7 @@ test("guest isolation and verified access", async ({ request, baseURL }) => {
     });
   expect((await post("hold", { id: 1, qty: 1 })).status()).toBe(401);
   expect((await post("checkout", { lines: "[]" })).status()).toBe(401);
+  expect((await request.get("/api/market?view=catalog")).status()).toBe(401);
   const f = {
     name: "Local",
     email: crypto.randomUUID() + "@example.invalid",
@@ -35,16 +36,8 @@ test("mobile entry, sample market, map and offline cache", async ({
   await page.getByText(/Install ThelaLive app/).click();
   await expect(page.getByText(/iPhone/)).toBeVisible();
   await page.getByText("Close", { exact: true }).click();
-  await page.getByText(/Continue as guest/).click();
-  await expect(page.getByText(/No live stock/)).toBeVisible();
-  await expect(page.locator(".pin")).toHaveCount(0);
-  await context.grantPermissions([]);
-  await page.getByRole("button", { name: "Find nearby vendors" }).click();
-  await expect(page.getByText(/Location unavailable/)).toBeVisible({
-    timeout: 11000,
-  });
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByLabel("Search market")).toBeFocused();
+  await expect(page.getByText(/Continue as guest|Live Marketplace/)).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/Explore Demo/})).toHaveCount(1);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;

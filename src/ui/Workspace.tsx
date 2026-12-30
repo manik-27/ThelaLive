@@ -12,9 +12,14 @@ import { field, number, select, upload } from "./fields";
 import { ShopNav } from "./ShopNav";
 import { useShopping } from "./Cart";
 import { Correction } from "./ShoppingTools";
+import { Tracking, CodeCard } from "./Tracking";
+import { Discovery, DemoProfile } from "./Discovery";
 import Needs from "./Needs";
 import Guide from "./Guide";
 import Market from "./Market";
+import { WalkList } from "./WalkList";
+import { Routes } from "./Routes";
+import ListPlan from "./ListPlan";
 import Walking from "./Walking";
 import { Insights, Pickup } from "./Insights";
 import Inventory from "./Inventory";
@@ -75,7 +80,7 @@ export default function Workspace({
       }
     }
     refresh();
-    const timer = setInterval(refresh, demo ? 2000 : 10000);
+    const timer = setInterval(refresh, demo ? 1000 : 10000);
     return () => {
       active = false;
       clearInterval(timer);
@@ -188,7 +193,33 @@ export default function Workspace({
       ? Math.round((p.price * (100 - p.discount)) / 100)
       : p.price;
   const lastScroll = useRef(0);
-  function go(next: string) {
+  useEffect(() => {
+    function restore(e: PopStateEvent) {
+      setTab(e.state?.marketTab || "");
+      searchMode(Boolean(e.state?.marketSearch));
+      showMenu(false);
+      setMsg("");
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  function go(next: string, search = searching) {
+    if (me?.role === "customer" && (current !== next || search !== searching)) {
+      history.replaceState(
+        { ...history.state, marketTab: current, marketSearch: searching },
+        "",
+      );
+      history.pushState(
+        {
+          ...history.state,
+          marketTab: next,
+          marketSearch: search,
+          stallKey: "",
+        },
+        "",
+      );
+    }
+    searchMode(search);
     if (next === "Cart" && current === "Market")
       lastScroll.current = window.scrollY;
     if (next === "Market" && current === "Cart")
@@ -220,7 +251,7 @@ export default function Workspace({
           onClick={() => {
             searchMode(false);
             lastScroll.current = 0;
-            go(tabs[0]);
+            go(tabs[0], false);
             resetHome((n) => n + 1);
           }}
         >
@@ -239,6 +270,26 @@ export default function Workspace({
                 ? "SAMPLE MARKET"
                 : "LIVE MARKET"}
         </small>
+        {me?.role === "customer" && (
+          <button
+            className="avatar"
+            aria-label={t("Profile")}
+            onClick={() => go("Profile")}
+          >
+            <svg
+              width="23"
+              height="23"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="2"
+              fill="none"
+              aria-hidden
+            >
+              <circle cx="12" cy="7" r="4" />
+              <path d="M4 21a8 7 0 0 1 16 0" />
+            </svg>
+          </button>
+        )}
         <button
           className="more"
           aria-expanded={menu}
@@ -273,7 +324,24 @@ export default function Workspace({
             <p className="market-label">
               {me.role} / {me.name}
             </p>
-            <h1>{t(current)}</h1>
+            <h1>
+              {current === "Market" && searching
+                ? t("Search")
+                : t(current === "Walking" ? "Shopping list" : current)}
+            </h1>
+            {demo && me.role === "customer" && current === "Market" && (
+              <button className="needNow" onClick={() => go("Requests")}>
+                Need an item? <b>Create request →</b>
+              </button>
+            )}
+            {demo &&
+              me.role === "vendor" &&
+              current === "Inventory" &&
+              data.offers.some((o) => o.state === "requested") && (
+                <button onClick={() => go("Requests")}>
+                  Nearby requests →
+                </button>
+              )}
             {me.role === "customer" && (
               <ShopNav
                 count={shop.count}
@@ -282,16 +350,24 @@ export default function Workspace({
                     ? searching
                       ? "Search"
                       : "Home"
-                    : current
+                    : current === "Walking"
+                      ? "Shopping list"
+                      : current
                 }
                 t={t}
                 open={(next) => {
-                  searchMode(next === "Search");
                   if (next === "Home") {
                     lastScroll.current = 0;
                     resetHome((n) => n + 1);
                   }
-                  go(["Search", "Home"].includes(next) ? "Market" : next);
+                  go(
+                    next === "Shopping list"
+                      ? "Walking"
+                      : ["Search", "Home"].includes(next)
+                        ? "Market"
+                        : next,
+                    next === "Search",
+                  );
                 }}
               />
             )}
@@ -300,7 +376,7 @@ export default function Workspace({
                 .filter(
                   (s) =>
                     me.role !== "customer" ||
-                    !["Market", "Profile", "Cart"].includes(s),
+                    !["Market", "Walking", "Profile", "Cart"].includes(s),
                 )
                 .map((s) => (
                   <button
@@ -320,7 +396,7 @@ export default function Workspace({
                 ))}
             </nav>
             {me.role === "customer" &&
-              current === "Market" &&
+              ["Market", "Walking"].includes(current) &&
               shop.count > 0 &&
               shop.bar}
             {me.role === "customer" &&
@@ -337,10 +413,12 @@ export default function Workspace({
                 ← Back home
               </button>
             )}
-            {me.role === "customer" && current === "Market" && <Guide />}
+            {me.role === "customer" && current === "Market" && !searching && (
+              <Guide />
+            )}
             {me.role === "customer" &&
               data.notes[0]?.message.startsWith("Nearby") &&
-              current !== "Notifications" && (
+              !["Notifications", "Pickups", "Cart"].includes(current) && (
                 <p className="notice">{data.notes[0].message}</p>
               )}
             {msg && (
@@ -355,10 +433,14 @@ export default function Workspace({
               {current === "Cart" && shop.panel}
               {me.role === "customer" &&
                 ["Cart", "Market"].includes(current) && (
-                  <div hidden={current !== "Market"}>
+                  <div hidden={current === "Cart"}>
                     <Market
-                      key={home}
-                      save={(name) => act("list", { name })}
+                      favourite={(id, remove) =>
+                        act("favourite", { id, remove })
+                      }
+                      key={home + "-" + String(searching)}
+                      searching={searching}
+                      save={(name, unit) => act("list", { name, unit })}
                       shop={shop}
                       demo={demo}
                       intent={!home && !initialPractice ? intent : undefined}
@@ -372,17 +454,56 @@ export default function Workspace({
                   </div>
                 )}
               {current === "Walking" && (
-                <Walking
-                  data={data}
-                  frm={frm}
-                  btn={btn}
-                  pos={pos}
-                  location={location}
-                  t={t}
-                  price={price}
-                />
+                <>
+                  <WalkList
+                    data={data}
+                    demo={demo}
+                    shop={shop}
+                    act={act}
+                    price={price}
+                    openProfile={() => go("Profile")}
+                  >
+                    <ListPlan data={data} demo={demo} act={act} />
+                    <Walking
+                      data={data}
+                      frm={frm}
+                      btn={btn}
+                      pos={pos}
+                      location={location}
+                      t={t}
+                      price={price}
+                    />
+                  </WalkList>
+                </>
               )}
               {current === "Analytics" && <Insights data={data} />}
+              {current === "Inventory" && own?.status === "approved" && (
+                <section className="routeInterest">
+                  <button
+                    className="return"
+                    onClick={() =>
+                      act("participate", { enabled: !own.participates })
+                    }
+                  >
+                    {own.participates
+                      ? "Stop list alerts"
+                      : "Join local list alerts"}
+                  </button>
+                  {own.participates && (
+                    <>
+                      <h3>Local shopping lists</h3>
+                      <small>
+                        Optional route ideas · No booking or visit fee
+                      </small>
+                      {data.interest?.length ? (
+                        data.interest.map((s, i) => <p key={i}>{s}</p>)
+                      ) : (
+                        <p>No matches right now.</p>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
               {current === "Inventory" && (
                 <Inventory
                   apply={act}
@@ -410,14 +531,7 @@ export default function Workspace({
                       ← Back to market
                     </button>
                   )}
-                  {demo &&
-                    me.role === "customer" &&
-                    data.holds.some((h) => h.state === "held") && (
-                      <p className="notice">
-                        Held in this demo. Open Menu → Demo role → Vendor and
-                        choose the same stall in Pickups. Save your code first.
-                      </p>
-                    )}
+                  {me.role === "customer" && shop.maps}
                   {shop.receipts}
                   {!data.holds.length && !shop.receipts.length && (
                     <p>No reservations yet.</p>
@@ -428,37 +542,27 @@ export default function Workspace({
                       const visit = data.offers.find((o) => o.pickup === h.id),
                         lines = data.holds.filter((l) => l.batch === h.id);
                       return (
-                        <article key={h.id}>
-                          <h3>
-                            #{h.id} ·{" "}
-                            {lines
-                              .map((l) => l.name + " × " + l.qty)
-                              .join(", ")}
-                          </h3>
-                          <p>
-                            {h.state} · Items ₹
-                            {lines.reduce((n, l) => n + l.qty * l.price, 0)} ·
-                            Direct payment
-                          </p>
-                          {visit && (
-                            <p>
-                              Visit · {visit.state} · ₹{visit.amount} fee{" "}
-                              <button onClick={() => go("Requests")}>
-                                Visit details
-                              </button>
-                            </p>
-                          )}
-                          {["held", "accepted"].includes(h.state) && (
+                        <article
+                          key={h.id}
+                          className={
+                            me.role === "customer" &&
+                            ["held", "accepted"].includes(h.state)
+                              ? "trackOrder"
+                              : undefined
+                          }
+                        >
+                          {me.role === "customer" &&
+                          ["held", "accepted"].includes(h.state) ? (
                             <>
-                              <p>
-                                Expires{" "}
-                                {new Date(
-                                  Number(h.expires),
-                                ).toLocaleTimeString()}
-                              </p>
-                              {me.role === "customer" && shop.walk(h.vendor)}
+                              <Tracking
+                                data={data}
+                                demo={demo}
+                                lines={lines}
+                                h={h}
+                                code={shop.codes[h.id]}
+                                openVisit={() => go("Requests")}
+                              />
                               {h.state === "accepted" &&
-                                me.role !== "admin" &&
                                 lines.map((line) => (
                                   <Correction
                                     key={line.id}
@@ -467,60 +571,110 @@ export default function Workspace({
                                     act={act}
                                   />
                                 ))}
-                              <Pickup data={data} h={h} demo={demo}>
-                                {me.role === "customer" && shop.codes[h.id] && (
-                                  <div className="notice">
-                                    <b>
-                                      {demo
-                                        ? "Simulated pickup"
-                                        : "Reserved · Pay at pickup"}
-                                    </b>{" "}
-                                    ·{" "}
-                                    {
-                                      data.vendors.find(
-                                        (v) => v.id === h.vendor,
-                                      )?.name
-                                    }
-                                    <p>
-                                      Pickup code{" "}
-                                      <code>{shop.codes[h.id]}</code>
-                                    </p>
-                                    <small>
-                                      {visit && visit.state !== "arrived"
-                                        ? "Wait for arrival before sharing. "
-                                        : ""}
-                                      Save this code before refreshing or
-                                      leaving.
-                                    </small>
+                              {btn("cancel", "Cancel", { id: h.id })}
+                            </>
+                          ) : (
+                            <>
+                              <h3>
+                                #{h.id} ·{" "}
+                                {lines
+                                  .map((l) => l.name + " × " + l.qty)
+                                  .join(", ")}
+                              </h3>
+                              <p>
+                                {h.state} · Items ₹
+                                {lines.reduce((n, l) => n + l.qty * l.price, 0)}{" "}
+                                · Direct payment
+                              </p>
+                              {visit && (
+                                <p>
+                                  Visit · {visit.state} · ₹{visit.amount} fee{" "}
+                                  <button onClick={() => go("Requests")}>
+                                    Visit details
+                                  </button>
+                                </p>
+                              )}
+                              {["held", "accepted"].includes(h.state) && (
+                                <>
+                                  <p>
+                                    Expires{" "}
+                                    {new Date(
+                                      Number(h.expires),
+                                    ).toLocaleTimeString()}
+                                  </p>
+                                  {me.role === "customer" &&
+                                    shop.walk(h.vendor)}
+                                  {h.state === "accepted" &&
+                                    me.role !== "admin" &&
+                                    lines.map((line) => (
+                                      <Correction
+                                        key={line.id}
+                                        data={data}
+                                        h={line}
+                                        act={act}
+                                      />
+                                    ))}
+                                  <Pickup data={data} h={h} demo={demo}>
+                                    {me.role === "customer" &&
+                                      shop.codes[h.id] && (
+                                        <div className="notice">
+                                          <b>
+                                            {demo
+                                              ? "Simulated pickup"
+                                              : "Reserved · Pay at pickup"}
+                                          </b>{" "}
+                                          ·{" "}
+                                          {
+                                            data.vendors.find(
+                                              (v) => v.id === h.vendor,
+                                            )?.name
+                                          }
+                                          <p>
+                                            Pickup code{" "}
+                                            <code>{shop.codes[h.id]}</code>
+                                          </p>
+                                          <small>
+                                            {visit && visit.state !== "arrived"
+                                              ? "Wait for arrival before sharing. "
+                                              : ""}
+                                            Save this code before refreshing or
+                                            leaving.
+                                          </small>
+                                        </div>
+                                      )}
+                                  </Pickup>
+                                  <div className="controls">
+                                    {me.role === "customer"
+                                      ? btn("cancel", "Cancel", { id: h.id })
+                                      : me.role === "vendor" && (
+                                          <>
+                                            {!visit &&
+                                              h.state === "held" &&
+                                              btn("accept", "Accept", {
+                                                id: h.id,
+                                              })}
+                                            {btn("reject", "Reject", {
+                                              id: h.id,
+                                            })}
+                                            {!lines.some((l) =>
+                                              data.changes.some(
+                                                (c) => c.pickup === l.id,
+                                              ),
+                                            ) &&
+                                              (!visit ||
+                                                visit.state === "arrived") &&
+                                              h.state === "accepted" &&
+                                              frm(
+                                                "complete",
+                                                "Complete",
+                                                [field("code", "Pickup code")],
+                                                { id: h.id },
+                                              )}
+                                          </>
+                                        )}
                                   </div>
-                                )}
-                              </Pickup>
-                              <div className="controls">
-                                {me.role === "customer"
-                                  ? btn("cancel", "Cancel", { id: h.id })
-                                  : me.role === "vendor" && (
-                                      <>
-                                        {!visit &&
-                                          h.state === "held" &&
-                                          btn("accept", "Accept", { id: h.id })}
-                                        {btn("reject", "Reject", { id: h.id })}
-                                        {!lines.some((l) =>
-                                          data.changes.some(
-                                            (c) => c.pickup === l.id,
-                                          ),
-                                        ) &&
-                                          (!visit ||
-                                            visit.state === "arrived") &&
-                                          h.state === "accepted" &&
-                                          frm(
-                                            "complete",
-                                            "Complete",
-                                            [field("code", "Pickup code")],
-                                            { id: h.id },
-                                          )}
-                                      </>
-                                    )}
-                              </div>
+                                </>
+                              )}
                             </>
                           )}
                           {me.role === "customer" && (
@@ -617,7 +771,7 @@ export default function Workspace({
                         </article>
                       );
                     })}
-                  {me.role === "customer" && shop.maps}
+
                   {me.role === "customer" && (
                     <section className="impactCard">
                       <h2>Estimated impact</h2>
@@ -635,6 +789,10 @@ export default function Workspace({
               )}
               {current === "Requests" && (
                 <>
+                  {demo && me.role === "customer" && (
+                    <Discovery data={data} act={act} />
+                  )}
+                  <h2>{demo ? "Simulated visits" : "Visits"}</h2>
                   <p>
                     Visits are optional. Agree on a fee here before meeting. Pay
                     directly at handoff.
@@ -655,6 +813,19 @@ export default function Workspace({
                   {data.offers.map((o) => (
                     <article key={o.id}>
                       <h3>{o.meeting}</h3>
+                      {demo && !o.pickup && (
+                        <p>
+                          {data.vendors.find((v) => v.id === o.vendor)?.name} ·{" "}
+                          {o.state === "requested"
+                            ? "Visit requested"
+                            : o.state === "accepted"
+                              ? "Visit agreed"
+                              : o.state === "countered"
+                                ? "Fee proposed"
+                                : "Visit declined"}{" "}
+                          · No stock held
+                        </p>
+                      )}
                       {o.pickup && (
                         <>
                           <p>
@@ -688,11 +859,10 @@ export default function Workspace({
                             .map((h) => (
                               <Pickup key={h.id} data={data} h={h} demo={demo}>
                                 {me.role === "customer" && shop.codes[h.id] && (
-                                  <p className="notice">
-                                    Pickup code <code>{shop.codes[h.id]}</code>{" "}
-                                    · Save before leaving. Share only at handoff
-                                    after confirming the fee.
-                                  </p>
+                                  <CodeCard
+                                    code={shop.codes[h.id]}
+                                    visit={o.state !== "arrived"}
+                                  />
                                 )}
                               </Pickup>
                             ))}
@@ -885,16 +1055,57 @@ export default function Workspace({
               {current === "Notifications" && (
                 <>
                   {!demo && <Push />}
+                  {data.notes.some((n) => !n.seen) && (
+                    <button
+                      onClick={() => act("readNotes", { id: data.notes[0].id })}
+                    >
+                      {t("Mark all read")}
+                    </button>
+                  )}
                   {data.notes.length ? (
                     data.notes.map((n) => (
-                      <article key={n.id}>{n.message}</article>
+                      <article key={n.id}>
+                        {!n.seen && <b>{t("New")} · </b>}
+                        {n.message}
+                        {me.role === "customer" &&
+                          n.message.startsWith("Nearby") && (
+                            <button onClick={() => go("Market", true)}>
+                              {t("Search")} →
+                            </button>
+                          )}
+                      </article>
                     ))
                   ) : (
                     <p>No notifications yet.</p>
                   )}
                 </>
               )}
-              {current === "Profile" && (
+              {current === "Profile" && me.role === "customer" && (
+                <>
+                  <DemoProfile data={data} go={go} act={act} demo={demo} />
+                  <Routes data={data} act={act} demo={demo} />
+                </>
+              )}
+              {current === "Profile" && demo && me.role === "customer" && (
+                <section>
+                  <h3>{t("Address")} · Demo</h3>
+                  {frm("address", "Save", [
+                    field("label", "Label", "Home"),
+                    select("address", "Sample locality", [
+                      "Pattanagere",
+                      "Global Village Road",
+                      "Omkara Road",
+                    ]),
+                  ])}
+                  {data.addresses.map((a) => (
+                    <p key={a.id}>
+                      {a.label} · {a.address}{" "}
+                      {btn("forget", "Remove", { id: a.id })}
+                    </p>
+                  ))}
+                </section>
+              )}
+              {current === "Profile" && !(demo && me.role === "customer") && (
                 <>
                   {me.email && security?.(me.email, Boolean(me.email_verified))}
                   {frm("profile", "Save", [

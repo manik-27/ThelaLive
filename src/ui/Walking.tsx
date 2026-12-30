@@ -18,16 +18,6 @@ export default function Walking({
   }) {
   return (
     <>
-      <h2>{t("Shopping list")}</h2>
-      <p>
-        Saved for later. No stock held. Choose a vendor in Market to reserve.
-      </p>
-      {frm("list", "Add item", [field("name", "Name")])}
-      {data.items.map((i) => (
-        <p key={i.id}>
-          {i.name} {btn("remove", "Remove", { id: i.id })}
-        </p>
-      ))}
       <details>
         <summary>Save walking segment</summary>
         <button onClick={() => location()}>Use current start</button>

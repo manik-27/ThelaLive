@@ -8,6 +8,7 @@ export type Actor = {
   address: string;
 };
 export type Vendor = {
+  participates?: boolean;
   id: string;
   name: string;
   category: string;
@@ -111,8 +112,12 @@ export type Snapshot = {
   vendors: Vendor[];
   products: Product[];
   holds: Hold[];
-  items: { id: number; name: string }[];
-  notes: { id: number; message: string }[];
+  items: { id: number; name: string; qty: number; unit: string }[];
+  walks?: { id: number; label: string; points: number[][] }[];
+  plan?: { area: string; starts: number; ends: number; radius: number };
+  interest?: string[];
+  favourites?: { id: number; name: string; stall: string }[];
+  notes: { id: number; message: string; seen: boolean }[];
   cases: Case[];
   offers: Offer[];
   audit: { detail: string }[];

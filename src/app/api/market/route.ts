@@ -60,14 +60,6 @@ async function handle(req: NextRequest, post: boolean) {
     }
     const db = await database(),
       token = req.cookies.get("thela_session")?.value || "";
-    if (!post && req.nextUrl.searchParams.get("view") === "catalog")
-      return reply({
-        listings: await db.transaction(async (tx) => {
-          const now = Date.now();
-          await expire(tx, now);
-          return catalog(tx, now);
-        }),
-      });
     if (post && action === "emailLink") {
       await consumeLink(db, fields);
       const res = reply({
@@ -164,6 +156,13 @@ async function handle(req: NextRequest, post: boolean) {
     const result = await db.transaction(async (tx) => {
       const me = await actor(tx, token);
       if (!me) return reply({ error: "Sign in required" }, 401);
+      if (!post && req.nextUrl.searchParams.get("view") === "catalog") {
+        if (me.role !== "customer")
+          return reply({ error: "Customer sign-in required" }, 403);
+        const now = Date.now();
+        await expire(tx, now);
+        return reply({ listings: await catalog(tx, now) });
+      }
       if (
         ["hold", "checkout", "request"].includes(action) &&
         !me.email_verified

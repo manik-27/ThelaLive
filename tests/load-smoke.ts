@@ -75,7 +75,7 @@ async function main() {
       "db/002-preferences",
       "db/003-recovery",
       "db/004-email",
-      "db/005-needs","db/006-market",
+      "db/005-needs","db/006-market","db/007-lists",
       "demo/seed",
     ])
       await db.transaction(async (tx) => {

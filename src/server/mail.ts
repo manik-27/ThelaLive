@@ -3,7 +3,7 @@ import { z } from "zod";
 import { digest, requireThat, Rejected } from "../market/service";
 import type { Database } from "../market/sql";
 import type { Fields } from "../market/model";
-import { derive, limit } from "./auth";
+import { derive, limit, newPassphrase } from "./auth";
 import { encode, revoke } from "./security";
 
 type Purpose = "verify" | "reset";
@@ -107,7 +107,10 @@ export async function consumeLink(db: Database, fields: Fields) {
       .regex(/^[a-f0-9]{64}$/)
       .parse(fields.secret),
   );
-  const password = z.string().min(12).max(128).parse(fields.password);
+  const password =
+    purpose === "reset"
+      ? newPassphrase(fields.password)
+      : z.string().min(12).max(128).parse(fields.password);
   const invalid = "Link invalid or expired. Request a new link.";
   await limit(db, "mail-use:" + hash, 6, 900000);
   await db.transaction(async (tx) => {

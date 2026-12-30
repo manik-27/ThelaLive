@@ -32,7 +32,7 @@ test("direct recruiter entry, moving pins, offline reload, list and two intentio
   await page.reload();
   await expect(page.locator(".myPoint")).toBeVisible({ timeout: 12000 });
   await expect(page.locator(".map canvas")).toBeVisible();
-  await expect(page.locator(".pin")).toHaveCount(6);
+  await expect(page.locator(".pin")).toHaveCount(12);
   await page.waitForTimeout(1200);
   await button("Open Rose Street Greens").click({ timeout: 8000 });
   await expect(page.locator(".goods")).toHaveCount(5);

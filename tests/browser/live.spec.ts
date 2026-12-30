@@ -79,25 +79,17 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     await seller.getByRole("button", { name: "Publish lot" }).click();
     await expect(seller.getByText(/Recorded/).first()).toBeVisible();
     await buyer.goto("/");
-    await buyer.getByRole("button", { name: /Live Marketplace/ }).click();
-    await buyer.locator(".stallCard").first().click();
-    await expect(buyer.getByText(/7 available/)).toBeVisible();
-    await buyer.getByRole("button", { name: "Find nearby vendors" }).click();
-    await expect(buyer.getByText(/Approximate estimates from/)).toBeVisible();
-    await buyer.route("https://tile.openstreetmap.org/**", (route) =>
-      route.abort(),
-    );
-    await buyer.getByText("Radar map").click();
-    await expect(buyer.locator(".diagram")).toBeVisible({ timeout: 13000 });
-    await buyer.getByRole("button", { name: "Sign in to reserve" }).click();
     await buyer.getByLabel("Email").fill("verified-shopper@example.invalid");
     await buyer.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
     await buyer.getByRole("button", { name: "Sign in", exact: true }).click();
     const click = (name: string) =>
       buyer.getByRole("button", { name, exact: true }).click();
-    await expect(buyer.getByRole("searchbox")).toHaveValue("Carrots");
-    await click("Shop by Vendor");
     await buyer.locator(".stallCard").first().click();
+    await expect(buyer.getByText(/7 available/)).toBeVisible();
+    await click("Find nearby vendors");
+    await buyer.route("https://tile.openstreetmap.org/**",route=>route.abort());
+    await buyer.getByText("Radar map").click();
+    await expect(buyer.locator(".diagram")).toBeVisible({timeout:13000});
     await buyer.getByRole("button", { name: "← Back to results" }).click();
     await click("Shop by Item");
     await buyer.getByPlaceholder("Product, vendor or category").fill("Carrots");

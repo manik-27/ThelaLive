@@ -25,7 +25,7 @@ test("offline Pattanagere geometry and simulated routes share mapped road segmen
     "Mysore Road",
   ])
     assert(names.has(name));
-  assert.equal(Object.keys(tracks).length, 6);
+  assert.equal(Object.keys(tracks).length, 12);
   for (const [name, path] of Object.entries(tracks)) {
     assert.deepEqual(path[0], [sampleStart.lng, sampleStart.lat]);
     path.slice(1).forEach((p, i) => assert(edges.has(path[i] + "|" + p), name));

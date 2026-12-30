@@ -1,3 +1,5 @@
+import { useLocale } from "./locale";
+import { translate } from "./i18n";
 import { useState, useEffect } from "react";
 import { dayIST, distance } from "../market/rules";
 import type { Snapshot, Hold } from "../market/model";
@@ -89,6 +91,7 @@ export function Pickup({
   children?: React.ReactNode;
   demo?: boolean;
 }) {
+  const [locale] = useLocale();
   const [start] = useState(() => Date.now() - data.now),
     [now, tick] = useState(data.now);
   useEffect(() => {
@@ -102,7 +105,11 @@ export function Pickup({
       {left > 0 && children}
       <p>
         {demo ? "Simulated" : "Server status"} ·{" "}
-        {h.state === "held" ? "Waiting for vendor" : "Accepted for pickup"} ·{" "}
+        {translate(
+          h.state === "held" ? "Waiting for vendor" : "Accepted for pickup",
+          locale,
+        )}{" "}
+        ·{" "}
         {left
           ? Math.floor(left / 60) +
             ":" +

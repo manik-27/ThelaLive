@@ -1,4 +1,6 @@
 import { markdown } from "./plan";
+import { distance as routeLength } from "./rules";
+import { matchLists } from "./lists";
 import { activeNeed, checkNeeds } from "./needs";
 import { z } from "zod";
 import type { Transaction } from "./sql";
@@ -30,6 +32,7 @@ export async function expire(tx: Transaction, t: number) {
     "update vendors set online=false,lat=null,lng=null,ping=null where kind='cart' and online and ping<$1",
     [t - 30 * 60000],
   );
+  await tx.query("delete from plans where ends<=$1", [t]);
   await tx.query("delete from needs where day<$1", [dayIST(t)]);
   await tx.query(
     "update offers set state='expired',meeting='' from holds h where offers.pickup=h.id and h.expires<=$1 and h.state in ('held','accepted')",
@@ -61,6 +64,7 @@ export async function snapshot(
   now: number,
 ): Promise<Snapshot> {
   const all = me.role === "admin";
+  const interest = await matchLists(tx, me, now);
   const q = async <T>(sql: string, args: unknown[] = []) =>
     (await tx.query<T>(sql, args)).rows;
   const sellers = await q<Vendor>(
@@ -120,11 +124,27 @@ export async function snapshot(
       "select min(h.id) over(partition by h.digest,h.buyer,p.vendor) as batch,h.id,h.buyer,h.product,h.qty,h.price,h.state,h.expires,h.finished,p.vendor,p.name from holds h join products p on p.id=h.product where h.buyer=$1 or p.vendor=$1 or $2 order by h.id desc",
       [me.id, all],
     ),
-    items: await q("select id,name from items where owner=$1 order by id", [
-      me.id,
-    ]),
+    walks: await q(
+      "select id,label,points from saved_walks where owner=$1 order by id",
+      [me.id],
+    ),
+    interest,
+    plan: (
+      await q<NonNullable<Snapshot["plan"]>>(
+        "select area,radius,starts::float8,ends::float8 from plans where owner=$1 and ends>$2",
+        [me.id, now],
+      )
+    )[0],
+    favourites: await q(
+      "select p.id,p.name,u.name stall from favourites f join products p on p.id=f.product join vendors v on v.id=p.vendor join users u on u.id=v.id where f.owner=$1 and not u.disabled and v.status='approved'",
+      [me.id],
+    ),
+    items: await q(
+      "select id,name,qty,unit from items where owner=$1 order by id",
+      [me.id],
+    ),
     notes: await q(
-      "select id,message from notes where owner=$1 order by id desc limit 50",
+      "select id,message,seen from notes where owner=$1 order by id desc limit 50",
       [me.id],
     ),
     feedback: await q(
@@ -755,11 +775,162 @@ export async function command(
         me.id,
       ]);
       break;
+    case "saveWalk": {
+      role("customer");
+      const points = z
+        .array(
+          z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+        )
+        .min(2)
+        .max(100)
+        .parse(JSON.parse(str("points", 8000)));
+      const metres = points
+        .slice(1)
+        .map(([lng, lat], i) =>
+          routeLength({ lng, lat }, { lng: points[i][0], lat: points[i][1] }),
+        );
+      requireThat(
+        metres.every((m) => m > 0.1) &&
+          metres.reduce((a, b) => a + b, 0) <= 20000,
+        "Use distinct points within a 20 km walk.",
+      );
+      const args = [me.id, str("label", 60), JSON.stringify(points)];
+      if (f.id)
+        await changed(
+          "update saved_walks set label=$2,points=$3 where owner=$1 and id=$4",
+          [...args, id()],
+        );
+      else
+        await changed(
+          "insert into saved_walks(owner,label,points) values($1,$2,$3) on conflict do nothing",
+          args,
+        );
+      break;
+    }
+    case "deleteWalk":
+      role("customer");
+      await changed("delete from saved_walks where owner=$1 and id=$2", [
+        me.id,
+        id(),
+      ]);
+      break;
+    case "readNotes":
+      await q("update notes set seen=true where owner=$1 and id<=$2", [
+        me.id,
+        id(),
+      ]);
+      break;
+    case "favourite":
+      role("customer");
+      if (f.remove === true)
+        await q("delete from favourites where owner=$1 and product=$2", [
+          me.id,
+          id(),
+        ]);
+      else
+        await changed(
+          "insert into favourites select $1,p.id from products p join vendors v on v.id=p.vendor where p.id=$2 and v.online and v.status='approved' on conflict do nothing",
+          [me.id, id()],
+        );
+      break;
+    case "participate":
+      role("vendor");
+      await changed(
+        "update vendors set participates=$2 where id=$1 and status='approved'",
+        [me.id, z.boolean().parse(f.enabled)],
+      );
+      break;
+    case "unpublish":
+      role("customer");
+      await q("delete from plans where owner=$1", [me.id]);
+      break;
+    case "publishList": {
+      role("customer");
+      requireThat(
+        me.email_verified && f.consent === true,
+        "Verify your email and opt in first.",
+      );
+      const starts = num("starts", Number.MAX_SAFE_INTEGER),
+        ends = num("ends", Number.MAX_SAFE_INTEGER),
+        area = str("area", 80);
+      requireThat(
+        ends > t &&
+          ends > starts &&
+          dayIST(starts) === dayIST(ends) &&
+          starts <= t + 30 * 86400000,
+        "Choose a valid time window within 30 days.",
+      );
+      requireThat(
+        (
+          await q(
+            "select 1 from vendors where area=$1 and online and status='approved'",
+            [area],
+          )
+        ).rows.length,
+        "Choose a listed market locality.",
+      );
+      await q("select id from users where id=$1 for update", [me.id]);
+      requireThat(
+        (await q("select 1 from items where owner=$1", [me.id])).rows.length,
+        "Add an item first.",
+      );
+      const args = [
+        me.id,
+        area,
+        Math.round(coord("lat", 90) * 1000) / 1000,
+        Math.round(coord("lng", 180) * 1000) / 1000,
+        num("radius", 1000, 50),
+        starts,
+        ends,
+      ];
+      await q(
+        "delete from plans where owner=$1 and (area,lat,lng,radius,starts,ends) is distinct from ($2::text,$3::float8,$4::float8,$5::int,$6::bigint,$7::bigint)",
+        args,
+      );
+      await q(
+        "insert into plans(owner,area,lat,lng,radius,starts,ends) values($1,$2,$3,$4,$5,$6,$7) on conflict(owner) do nothing",
+        args,
+      );
+      await matchLists(tx, me, t);
+      break;
+    }
+    case "importList": {
+      role("customer");
+      const lines = z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(60),
+            qty: z.number().int().min(1).max(100),
+            unit: z.string().trim().min(1).max(20),
+          }),
+        )
+        .min(1)
+        .max(30)
+        .parse(JSON.parse(str("lines", 6000)));
+      for (const l of lines)
+        await q(
+          "insert into items(owner,name,qty,unit) values($1,$2,$3,$4) on conflict(owner,name) do update set qty=excluded.qty,unit=excluded.unit",
+          [me.id, l.name, l.qty, l.unit],
+        );
+      break;
+    }
+    case "editItem":
+      role("customer");
+      await changed(
+        "update items set name=$3,qty=$4,unit=$5 where owner=$1 and id=$2",
+        [me.id, id(), str("name", 60), num("qty", 100, 1), str("unit", 20)],
+      );
+      break;
     case "list":
       role("customer");
       await q(
-        "insert into items(owner,name) values($1,$2) on conflict do nothing",
-        [me.id, str("name", 80)],
+        "insert into items(owner,name,qty,unit) values($1,$2,$3,$4) on conflict do nothing",
+        [
+          me.id,
+          str("name", 80),
+          f.qty ? num("qty", 100, 1) : 1,
+          f.unit ? str("unit", 20) : "kg",
+        ],
       );
       break;
     case "remove":
@@ -961,6 +1132,10 @@ export async function command(
     default:
       throw new Rejected("Unknown action");
   }
+  if (["list", "editItem", "remove", "importList"].includes(action))
+    await q("delete from plans where owner=$1", [me.id]);
+  if (["online", "product", "restock", "participate"].includes(action))
+    await matchLists(tx, me, t);
   if (["online", "product", "restock"].includes(action))
     await checkNeeds(tx, t, me.id);
   return "Saved";

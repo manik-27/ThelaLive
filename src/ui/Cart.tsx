@@ -131,7 +131,7 @@ export function useShopping(
       : 0;
   const total = active.reduce((s, l) => s + l.qty * l.price, 0),
     count = active.reduce((s, l) => s + l.qty, 0);
-  const label = simulated ? "Sample" : demo ? "Demo" : "Live";
+
   const switchTo = (val: boolean) => {
     preview(val);
     request(false);
@@ -271,7 +271,7 @@ export function useShopping(
         }));
       }
       update((old) => old.filter((l) => l.id < 0 !== simulated));
-      go(visit ? "Requests" : "Pickups");
+      go("Pickups");
       request(false);
       setMeeting("");
       allow(false);
@@ -292,7 +292,7 @@ export function useShopping(
       <button className="return" onClick={() => go("Market")}>
         ← Back to market
       </button>
-      <h2>{count ? "Review your hold" : "Your cart"}</h2>
+      <h2>{count ? t("Review your hold") : "Your cart"}</h2>
       {!!active.length && <p>Check the items, then confirm to hold stock.</p>}
       {lines.length > active.length && (
         <button onClick={() => switchTo(!simulated)}>
@@ -411,9 +411,9 @@ export function useShopping(
               value={visit ? "visit" : "pickup"}
               onChange={(e) => request(e.target.value === "visit")}
             >
-              <option value="pickup">I will pick up</option>
+              <option value="pickup">{t("I will pick up")}</option>
               <option disabled={groups.length !== 1} value="visit">
-                Request vendor to visit me
+                {t("Request vendor to visit me")}
               </option>
             </select>
           </label>
@@ -503,8 +503,8 @@ export function useShopping(
                 : visit
                   ? "Hold stock and request visit"
                   : simulated || demo
-                    ? "Confirm demo hold"
-                    : "Confirm hold"}{" "}
+                    ? t("Confirm demo hold")
+                    : t("Confirm hold")}{" "}
               · ₹{total}
             </button>
           )}
@@ -594,20 +594,42 @@ export function useShopping(
       discount: 0,
       unit: "",
     }));
+  const destination = realStops.find((s) => s.key === selected) ?? realStops[0];
+  const visitStatus = data?.offers.find(
+    (o) =>
+      o.pickup &&
+      o.vendor === destination?.key &&
+      data.holds.some(
+        (h) => h.id === o.pickup && ["held", "accepted"].includes(h.state),
+      ),
+  )?.state;
   const maps = (
     <>
       {[realStops, sampleStops].map(
         (stops, i) =>
           stops.length > 0 && (
-            <section key={i}>
+            <section key={i} className="orderMap">
               <h3>
                 {i || demo ? "Simulated pickup map" : "Vendor pickup map"}
               </h3>
               {demo ? (
                 <Radar
                   vendors={stops}
+                  journey={
+                    !visitStatus
+                      ? "walk"
+                      : visitStatus === "arrived"
+                        ? "arrived"
+                        : visitStatus === "accepted"
+                          ? "visit"
+                          : "pending"
+                  }
                   origin={start}
-                  selected={selected || stops[0]?.key || ""}
+                  selected={
+                    stops.some((s) => s.key === selected)
+                      ? selected
+                      : stops[0]?.key || ""
+                  }
                   choose={choose}
                   demo
                   expanded
@@ -623,11 +645,6 @@ export function useShopping(
                   demo={!!i || demo}
                 />
               )}
-              <p>
-                {i || demo
-                  ? "Practice only."
-                  : "Check the goods, pay directly and show your code only at collection."}
-              </p>
             </section>
           ),
       )}
@@ -668,7 +685,10 @@ export function useShopping(
     pending,
     bar: (
       <button className="cartBar" onClick={() => go("Cart")}>
-        Review {label.toLowerCase()} hold · {count} items · ₹{total} →
+        <span>
+          {count} {count === 1 ? "item" : "items"} · ₹{total}
+        </span>
+        <b>{t("View Cart")} →</b>
       </button>
     ),
   };

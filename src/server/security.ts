@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { actor, derive, limit } from "./auth";
+import { actor, derive, limit, newPassphrase } from "./auth";
 import type { Database, Transaction } from "../market/sql";
 import type { Fields } from "../market/model";
 import { digest, requireThat, Rejected } from "../market/service";
@@ -12,7 +12,7 @@ export async function encode(value: string) {
   return salt + ":" + (await derive(value, salt)).toString("hex");
 }
 export async function revoke(tx: Transaction, id: string, detail: string) {
-  await tx.query("delete from email_links where owner=$1",[id]);
+  await tx.query("delete from email_links where owner=$1", [id]);
   await tx.query("delete from sessions where owner=$1", [id]);
   await tx.query("delete from recovery_codes where owner=$1", [id]);
   await tx.query("insert into audit(actor,detail,stamp) values($1,$2,$3)", [
@@ -34,7 +34,7 @@ export async function secureAccount(
   const newEmail =
     action === "credentials" && f.email ? email.parse(f.email) : undefined;
   const next =
-    action === "credentials" && f.next ? password.parse(f.next) : undefined;
+    action === "credentials" && f.next ? newPassphrase(f.next) : undefined;
   requireThat(
     action === "codes" || newEmail || next,
     "Enter a new email or password",
@@ -95,7 +95,7 @@ export async function secureAccount(
 }
 export async function recover(db: Database, f: Fields) {
   const login = email.parse(f.email),
-    next = password.parse(f.next);
+    next = newPassphrase(f.next);
   const code = z
     .string()
     .trim()

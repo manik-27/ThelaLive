@@ -1,3 +1,4 @@
+import { discover, matchRequests } from "./requests";
 import tracks from "./tracks.json";
 import { position } from "./movement";
 import "../src/ui/diagram.css";
@@ -13,16 +14,28 @@ import "../src/ui/entry.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker.register("./demo-sw.js").catch(() => {});
-const start = Date.now(),
+const sessionKey = "thela.simulation.v7";
+const previous = sessionStorage.getItem(sessionKey);
+const start = previous ? Number(previous) : Date.now(),
   base = Date.parse("2026-12-25T19:45:00+05:30");
 const now = () => base + (Date.now() - start);
-const db = new PGlite();
+const db = new PGlite("idb://thela-sim-7-" + start);
+const codeKey = sessionKey + ".codes";
 const ids = {
   customer: "11111111-1111-4111-8111-111111111111",
   vendor: "22222222-2222-4222-8222-222222222222",
   admin: "33333333-3333-4333-8333-333333333333",
 };
 async function init() {
+  if (
+    previous &&
+    (
+      await db.query(
+        "select 1 where to_regclass('public.demo_queue') is not null",
+      )
+    ).rows.length
+  )
+    return;
   const load = async (s: string) => {
     const r = await fetch(s);
     if (!r.ok) throw Error("Demo asset missing");
@@ -34,10 +47,28 @@ async function init() {
   await db.exec(await load("./email.sql"));
   await db.exec(await load("./needs.sql"));
   await db.exec(await load("./upgrade.sql"));
+  await db.exec(await load("./lists.sql"));
   await db.exec(await load("./seed.sql"));
   await db.exec(await load("./neighbours.sql"));
+  await db.exec(
+    "update vendors set participates=true; update users set email_verified=true",
+  );
+  await db.exec(
+    "create table demo_queue(need int primary key references needs(id) on delete cascade,area text not null,sent boolean default false)",
+  );
+  for (const [label, path] of [
+    ["College to Home", tracks["Rose Street Greens"]],
+    ["College to Metro", tracks["Malli Greens"]],
+  ] as const)
+    await db.query(
+      "insert into saved_walks(owner,label,points) values($1,$2,$3)",
+      [ids.customer, label, JSON.stringify(path)],
+    );
+  sessionStorage.setItem(sessionKey, String(start));
 }
-const demoCodes: Record<number, string> = {};
+const demoCodes: Record<number, string> = JSON.parse(
+  sessionStorage.getItem(codeKey) || "{}",
+);
 function Demo() {
   const [seller, setSeller] = useState(ids.vendor);
   const [role, setRole] = useState<Role>("customer");
@@ -62,6 +93,12 @@ function Demo() {
                 "Rose Street Greens",
                 "Fatima Fruits",
                 "Selvi Vegetables",
+                "Malli Greens",
+                "Namma Roots",
+                "Akka Fruit Cart",
+                "Sunrise Farm",
+                "Lime Tree",
+                "Omkara Fresh",
               ].includes(name)
                 ? (t - base) / 1000
                 : -1,
@@ -71,6 +108,11 @@ function Demo() {
               [lng, lat, t, name],
             );
           }
+          await matchRequests(
+            tx,
+            { id: ids.customer, role: "customer", name: "Asha", address: "" },
+            t,
+          );
           const result = await snapshot(tx, me, t);
           if (me.id === ids.vendor) {
             result.sales.push(...examples(t));
@@ -98,11 +140,14 @@ function Demo() {
         const me = await who();
         const message = await db.transaction(async (tx) => {
           await expire(tx, now());
+          if (a === "discover") return discover(tx, me, f, now());
           return command(tx, me, a, f, now());
         });
         if (a === "checkout" && role === "customer")
           for (const line of JSON.parse(message))
             demoCodes[line.id] = line.code;
+        if (role === "customer")
+          sessionStorage.setItem(codeKey, JSON.stringify(demoCodes));
         return message;
       },
     };
@@ -147,6 +192,12 @@ function Demo() {
                   "Selvi Vegetables",
                   "Murugan Tender Coconut",
                   "Mohammed Kirana",
+                  "Malli Greens",
+                  "Namma Roots",
+                  "Akka Fruit Cart",
+                  "Sunrise Farm",
+                  "Lime Tree",
+                  "Omkara Fresh",
                 ].map((s, i) => (
                   <option
                     key={s}
@@ -158,7 +209,15 @@ function Demo() {
               </select>
             </label>
           )}
-          <button onClick={() => window.location.reload()}>Reset demo</button>
+          <button
+            onClick={() => {
+              sessionStorage.removeItem(sessionKey);
+              sessionStorage.removeItem(codeKey);
+              window.location.reload();
+            }}
+          >
+            Reset demo
+          </button>
         </>
       }
     />

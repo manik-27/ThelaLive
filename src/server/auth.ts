@@ -31,9 +31,35 @@ export async function limit(
   });
   requireThat(hits <= max, "Too many attempts. Try again later.");
 }
+// Apply only when setting a new secret. Existing credentials must keep working.
+export function newPassphrase(value: unknown) {
+  requireThat(
+    typeof value === "string" &&
+      [...value.trim()].length >= 12 &&
+      value.length <= 128,
+    "Use 12–128 characters. Try a few words.",
+  );
+  const compact = value.toLowerCase().replace(/\s+/gu, "");
+  requireThat(
+    !/^(.{1,6})\1+$/u.test(compact) &&
+      !/^(password|qwerty|letmein|thelalive|administrator|1234567890|abcdefghij)[0-9!@#._-]*$/u.test(
+        compact,
+      ) &&
+      ![
+        "abcdefghijklmnopqrstuvwxyz",
+        "12345678901234567890",
+        "qwertyuiopasdfghjkl",
+      ].some((s) => s.includes(compact)),
+    "Choose a less predictable passphrase.",
+  );
+  return value;
+}
 export async function authenticate(db: Database, action: string, f: Fields) {
   const email = z.email().max(254).parse(f.email).toLowerCase(),
-    password = z.string().min(12).max(128).parse(f.password);
+    password =
+      action === "register"
+        ? newPassphrase(f.password)
+        : z.string().min(12).max(128).parse(f.password);
   await limit(db, "auth-global", 100, 600000);
   await limit(db, "auth:" + (await digest(email)), 12, 600000);
   const stored = (

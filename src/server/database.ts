@@ -74,6 +74,10 @@ async function open() {
         );
         await tx.exec("insert into migrations values(6)");
       }
+      if(!(await tx.query("select version from migrations where version=7")).rows.length){
+       await tx.exec(await readFile(path.resolve("db/007-lists.sql"),"utf8"));
+       await tx.exec("insert into migrations values(7)");
+      }
     });
     return db;
   } catch (error) {

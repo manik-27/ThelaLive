@@ -79,7 +79,7 @@ for i, t, w in ways:
             if road in ("trunk", "tertiary", "tertiary_link")
             else "lane" if road in ("footway", "path", "steps", "service") else "street"
         )
-        add(kind, w, name if kind != "lane" else "")
+        add(kind, w, name)
     elif t.get("leisure") == "park":
         add("park", w, name)
     elif t.get("natural") == "water":
@@ -87,7 +87,12 @@ for i, t, w in ways:
     elif t.get("amenity") in ("university", "school", "college") and name:
         add("campus", w, name)
     elif "building" in t:
-        add("building", w)
+        add("building", w,name if t.get("building") not in ("house","detached","residential","apartments","hut") else "")
+for n in r.findall("node"):
+    tags={t.get("k"): t.get("v") for t in n.findall("tag")}
+    name=tags.get("name:en",tags.get("name",""))
+    if name and tags.get("access")!="private" and any(k in tags for k in ("amenity","leisure","shop","tourism","place","railway","public_transport","office","historic","landmark")):
+        features.append(dict(type="Feature",properties=dict(kind="place" if "place" in tags else "poi",name=name),geometry=dict(type="Point",coordinates=ns[n.get("id")])))
 print(C.Counter(f["properties"]["kind"] for f in features))
 data = dict(type="FeatureCollection", features=features)
 open("demo/pattanagere.geojson.gz", "wb").write(
@@ -100,10 +105,11 @@ stalls = [
     "Selvi Vegetables",
     "Murugan Tender Coconut",
     "Mohammed Kirana",
+    "Malli Greens", "Namma Roots", "Akka Fruit Cart", "Sunrise Farm", "Lime Tree", "Omkara Fresh",
 ]
 routes = {}
 for name, target in zip(
-    stalls, "1835530640 1835530693 6815596330 7451398361 1835530605 10079160313".split()
+    stalls, "1835530640 1835530693 6815596330 7451398361 1835530605 10079160313 6196958780 11757289130 1835530636 6194564973 248794493 7062454805".split()
 ):
     d, path = paths[target]
     assert all(b in g[a] for a, b in zip(path, path[1:]))

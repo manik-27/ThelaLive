@@ -1,3 +1,5 @@
+import { useLocale } from "./locale";
+import { translate } from "./i18n";
 import { streetPath } from "../../demo/movement";
 import { neighbourhood, localData, labels } from "./neighbourhood";
 import { useRef, useEffect, useState } from "react";
@@ -6,6 +8,8 @@ import type { Point } from "../market/rules";
 import { Diagram } from "./Diagram";
 import type { Map as Street, Marker } from "maplibre-gl";
 type Props = {
+  line?: number[][];
+  journey?: "walk" | "visit" | "pending" | "arrived";
   vendors: Listing[];
   origin?: Point;
   selected: string;
@@ -22,10 +26,16 @@ export default function Radar({
   choose,
   expanded = false,
   inventory = false,
+  line,
+  journey,
 }: Props) {
   const [open, toggle] = useState(expanded),
     [failed, fail] = useState(false),
     [loaded, ready] = useState(false);
+  const [locale] = useLocale();
+  const [replay, again] = useState(0),
+    [remaining, progress] = useState(12);
+  const customer = useRef<Marker | undefined>(undefined);
   const focus = useRef("");
   const host = useRef<HTMLDivElement>(null),
     map = useRef<Street | undefined>(undefined),
@@ -52,6 +62,7 @@ export default function Radar({
       if (!active || !host.current) return;
       const bounds = new m.LngLatBounds();
       initial.current.forEach((v) => bounds.extend([v.lng!, v.lat!]));
+      line?.forEach((p) => bounds.extend([p[0], p[1]]));
       const streets = demo ? await localData() : null;
       if (!active || !host.current) return;
       const view = (instance = new m.Map({
@@ -141,7 +152,16 @@ export default function Radar({
         b.type = "button";
         b.className = "pin";
         b.title = v.stall;
-        b.textContent = String(i + 1);
+        b.textContent = !demo
+          ? String(i + 1)
+          : /fruit/i.test(v.category)
+            ? "🍊"
+            : /green|veg/i.test(v.category)
+              ? "🥬"
+              : v.state === "Cart"
+                ? "🛒"
+                : "🧺";
+        if (demo) b.classList.add("cartPin");
         if (demo) {
           const tag = document.createElement("span");
           tag.textContent = v.stall.split(" ")[0];
@@ -171,22 +191,46 @@ export default function Radar({
     const view = map.current;
     if (!view || !loaded) return;
     const rows = JSON.parse(geometry) as [number, number, string, string][];
+    const frames: number[] = [];
     rows.forEach(([x, y, k], i) => {
-      pins.current[i]
-        ?.setLngLat([x, y])
-        .getElement()
-        .setAttribute("aria-pressed", String(k === selected));
+      const marker = pins.current[i];
+      if (!marker) return;
+      marker.getElement().setAttribute("aria-pressed", String(k === selected));
+      if (
+        demo &&
+        k === selected &&
+        journey &&
+        journey !== "walk" &&
+        journey !== "pending"
+      )
+        return;
+      const from = marker.getLngLat();
+      if (!demo || journey || (from.lng === x && from.lat === y)) {
+        marker.setLngLat([x, y]);
+        return;
+      }
+      const time = performance.now();
+      function move(now: number) {
+        const f = Math.min(1, (now - time) / 950);
+        marker.setLngLat([
+          from.lng + (x - from.lng) * f,
+          from.lat + (y - from.lat) * f,
+        ]);
+        if (f < 1) frames[i] = requestAnimationFrame(move);
+      }
+      frames[i] = requestAnimationFrame(move);
     });
     const target = rows.find((v) => v[2] === selected && v[3] !== "Last known");
     const route =
-      target && origin
+      line ??
+      (target && origin
         ? demo
           ? streetPath(
               initial.current[rows.indexOf(target)].stall,
               target.slice(0, 2) as number[],
             )
           : [[origin.lng, origin.lat], target.slice(0, 2) as number[]]
-        : [];
+        : []);
     view.getSource<import("maplibre-gl").GeoJSONSource>("preview")?.setData({
       type: "FeatureCollection",
       features: route.length
@@ -210,7 +254,8 @@ export default function Radar({
         { padding: 60, maxZoom: 18, duration: 350 },
       );
     }
-  }, [geometry, loaded, origin, selected, demo]);
+    return () => frames.forEach(cancelAnimationFrame);
+  }, [geometry, loaded, origin, selected, demo, line, journey]);
   useEffect(() => {
     const view = map.current;
     if (!view || !origin || !loaded) return;
@@ -221,15 +266,68 @@ export default function Radar({
       const el = document.createElement("b");
       el.className = "myPoint";
       el.textContent = demo ? "You · demo" : "You";
-      pin = new m.Marker({ element: el, anchor: "center" })
+      customer.current = pin = new m.Marker({ element: el, anchor: "center" })
         .setLngLat([origin.lng, origin.lat])
         .addTo(view);
     });
     return () => {
       active = false;
       pin?.remove();
+      customer.current = undefined;
     };
   }, [loaded, origin, key, open, failed, demo]);
+  useEffect(() => {
+    if (
+      !demo ||
+      !loaded ||
+      !open ||
+      !journey ||
+      journey === "pending" ||
+      !selected
+    )
+      return;
+    const index = initial.current.findIndex((v) => v.key === selected),
+      v = initial.current[index];
+    if (!v) return;
+    const path = streetPath(v.stall, [v.lng!, v.lat!]);
+    if (path.length < 2) return;
+    if (journey !== "walk") path.reverse();
+    const lengths = path
+      .slice(1)
+      .map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    const total = lengths.reduce((a, b) => a + b, 0),
+      started = performance.now();
+    let frame = 0,
+      last = -1;
+    function animate(time: number) {
+      const f =
+        journey === "arrived" ? 1 : Math.min(1, (time - started) / 12000);
+      const left = Math.ceil(12 * (1 - f));
+      if (left !== last) {
+        progress(left);
+        last = left;
+      }
+      let d = total * f,
+        j = 0;
+      while (j < lengths.length - 1 && d > lengths[j]) {
+        d -= lengths[j];
+        j++;
+      }
+      const here = path[j].map(
+        (x, k) => x + ((path[j + 1][k] - x) * d) / (lengths[j] || 1),
+      );
+      const marker =
+        journey === "walk" ? customer.current : pins.current[index];
+      marker?.setLngLat([here[0], here[1]]);
+      if (f < 1 || !marker) frame = requestAnimationFrame(animate);
+    }
+    frame = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (origin) customer.current?.setLngLat([origin.lng, origin.lat]);
+      pins.current[index]?.setLngLat([v.lng!, v.lat!]);
+    };
+  }, [demo, loaded, open, journey, selected, replay, origin, key]);
   return (
     <details
       open={open}
@@ -238,7 +336,7 @@ export default function Radar({
         if (!e.currentTarget.open) ready(false);
       }}
     >
-      <summary>Radar map</summary>
+      <summary>{translate("Radar map", locale)}</summary>
       {open && (
         <>
           <p className="mapHint">
@@ -298,6 +396,29 @@ export default function Radar({
               <button className="return" onClick={() => choose("")}>
                 All stalls
               </button>
+            </div>
+          )}
+          {demo && journey && current && (
+            <div className="trip" key={selected}>
+              <b>{current.stall}</b>
+              <span>
+                {translate("Simulated movement", locale)} ·{" "}
+                {journey === "pending"
+                  ? "Waiting for visit agreement"
+                  : journey === "arrived"
+                    ? "Vendor arrived"
+                    : remaining === 0
+                      ? "Arrived in preview"
+                      : (journey === "visit"
+                          ? "Cart approaching"
+                          : "Walking to stall") +
+                        " · " +
+                        remaining +
+                        "s preview"}
+              </span>
+              {["walk", "visit"].includes(journey) && (
+                <button onClick={() => again((n) => n + 1)}>Replay</button>
+              )}
             </div>
           )}
           <div className="chips">

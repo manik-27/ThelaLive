@@ -70,9 +70,31 @@ export function neighbourhood(view: Street, data: GeoJSON.FeatureCollection) {
     }
 }
 export function labels(view: Street) {
+  for (const id of ["place", "poi"]) {
+    view.addLayer({
+      id,
+      type: "symbol",
+      minzoom: id === "place" ? 14 : 16.3,
+      source: "pattanagere",
+      filter: ["==", "kind", id],
+      layout: {
+        "text-field": "{name}",
+        "text-font": ["Arial"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 15, 10, 19, 14],
+        "text-max-width": 9,
+        "text-padding": 6,
+      },
+      paint: {
+        "text-color": id === "place" ? "#155f47" : "#724733",
+        "text-halo-color": "#fffef7",
+        "text-halo-width": 2,
+      },
+    });
+  }
   for (const line of [true, false]) {
     view.addLayer({
       id: line ? "roadNames" : "places",
+      minzoom: line ? 13 : 16,
       type: "symbol",
       source: "pattanagere",
       filter: [
