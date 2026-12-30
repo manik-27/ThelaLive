@@ -2,10 +2,10 @@
 update vendors set area='Pattanagere';
 update routes set lat=12.9229797,lng=77.5053207,end_lat=12.9221444,end_lng=77.5047299;
 insert into users(id,name,email,password,role)
-select ('50000000-0000-4000-8000-00000000000'||i)::uuid,n,'stall'||i||'@example.invalid','','vendor'
+select ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,n,'stall'||i||'@example.invalid','','vendor'
 from (values(1,'Fatima Fruits'),(2,'Selvi Vegetables'),(3,'Murugan Tender Coconut'),(4,'Mohammed Kirana')) as x(i,n);
 insert into vendors(id,status,category,kind,area,online,lat,lng,ping)
-select ('50000000-0000-4000-8000-00000000000'||i)::uuid,'approved',category,kind,area,true,lat,lng,1798208100000
+select ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'approved',category,kind,area,true,lat,lng,1798208100000
 from (values
 (1,'Fruit','cart','Pattanagere Main Road',12.9242729,77.5034487),
 (2,'Vegetables','cart','Pattanagere',12.9245211,77.5063096),
@@ -22,13 +22,13 @@ select u.id,p.name,p.unit,p.price,p.stock,p.stock,'2026-12-26',1798120800000,0,'
 
 -- Additional simulated carts. Position updates use the offline street tracks.
 insert into users(id,name,email,password,role)
-select ('50000000-0000-4000-8000-00000000000'||i)::uuid,n,'cart'||i||'@example.invalid','','vendor'
+select ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,n,'cart'||i||'@example.invalid','','vendor'
 from (values(5,'Malli Greens'),(6,'Namma Roots'),(7,'Akka Fruit Cart'),(8,'Sunrise Farm'),(9,'Lime Tree'),(10,'Omkara Fresh')) as x(i,n);
 insert into vendors(id,status,category,kind,area,online,ping)
-select ('50000000-0000-4000-8000-00000000000'||i)::uuid,'approved',category,'cart',area,true,1798208100000
+select ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,'approved',category,'cart',area,true,1798208100000
 from (values(5,'Greens','Pattanagere Main Road'),(6,'Vegetables','Global Village Road'),(7,'Fruit','Pattanagere Main Road'),(8,'Vegetables','Pattanagere'),(9,'Fruit','Omkara Road'),(10,'Mixed','Pattanagere')) as x(i,category,area);
 insert into products(vendor,name,unit,price,stock,initial,fresh_until,listed,discount,deal_day)
-select ('50000000-0000-4000-8000-00000000000'||i)::uuid,n,unit,price,stock,stock,'2026-12-26',1798120800000,d,'2026-12-25'
+select ('50000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,n,unit,price,stock,stock,'2026-12-26',1798120800000,d,'2026-12-25'
 from (values
 (5,'Coriander','bunch',16,16,30),(5,'Mint','bunch',14,12,0),(5,'Curry leaves','bunch',10,22,0),(5,'Fenugreek','bunch',20,8,35),(5,'Spinach','bunch',18,14,0),(5,'Green beans','kg',70,6,0),
 (6,'Potatoes','kg',32,30,0),(6,'Red onions','kg',42,26,30),(6,'Brinjal','kg',48,8,0),(6,'Okra','kg',60,12,40),(6,'Cauliflower','piece',34,10,0),(6,'Carrots','kg',50,14,0),

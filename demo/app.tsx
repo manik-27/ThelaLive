@@ -201,7 +201,7 @@ function Demo() {
                 ].map((s, i) => (
                   <option
                     key={s}
-                    value={"50000000-0000-4000-8000-00000000000" + (i + 1)}
+                    value={"50000000-0000-4000-8000-" + String(i + 1).padStart(12,"0")}
                   >
                     {s}
                   </option>
