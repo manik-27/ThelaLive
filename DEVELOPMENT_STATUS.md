@@ -2,7 +2,7 @@
 
 | Area | Status | Evidence or remaining work |
 | --- | --- | --- |
-| Mobile customer flow | Release candidate verified locally | Four tabs, profile, direct sign-in, independent demo, grouped tracking. [Browser evidence](docs/mobile/) |
+| Mobile customer flow | Chrome and public release checks in TEST_REPORT.md | Four tabs, profile, direct sign-in, independent demo, grouped tracking. [Browser evidence](docs/mobile/) |
 | Scheduled lists and saved routes | Tested | Migration 007 is additive. Matching on market activity. No guaranteed background alerts |
 | Map and simulation | Tested in Chrome | 12 simulated sellers, 58 listings, 12 mapped tracks. Rollback source e19f6ba and Pages f5be7bd |
 | Email verification and password reset | Verified live | Six delivered links across three temporary accounts. Recovery fallback tested |

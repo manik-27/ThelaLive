@@ -1,6 +1,10 @@
 # Local test report
 
-## Mobile shopping release candidate
+## Returning-client offline update
+
+The first mobile release exposed a stale HTTP cache on a returning Pages browser. The worker now requests fresh files on install even if an older response is still considered fresh. A new regression primes the HTTP cache with old content, installs the real generated worker and checks offline content. This and three directory journeys passed after the fix. Only demo-sw.js changed in the generated site. Open online and close older demo tabs to activate an update.
+
+## Mobile shopping release
 
 - Production build including demo, lint and type checks passed. 34 Node tests passed and 15 PostgreSQL checks passed in a separate run of the integration suite, including last-stock concurrency, scheduling, privacy, deduplication, expiry and saved route ownership.
 - 23 Chrome journeys passed against isolated local data. Coverage includes anonymous denials, role selection, registration and recovery using local test mail, deals, wishlist and language persistence, scheduled publication, list import, both walking routes, request acceptance, multi-stall cancellation, replay, visit quote, arrival, OTP and feedback. Demo was also tested offline after caching. No live purchases or new external email tests.

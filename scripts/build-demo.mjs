@@ -79,14 +79,16 @@ const paths = [
   ],
   ...Array.from({ length: 25 }, (_, i) => "produce/" + i + ".webp"),
 ];
-const hash = createHash("sha256");
+// A new CacheStorage name alone does not refresh GitHub Pages' HTTP cache.
+// Version the install policy too, so mixed caches from older workers are replaced.
+const hash = createHash("sha256").update("reload-v1");
 for (const file of paths) hash.update(await readFile(out + "/" + file));
 await writeFile(
   out + "/demo-sw.js",
   `
 const version='thela-sim-${hash.digest("hex").slice(0, 16)}';
 const assets=${JSON.stringify(paths)}.map(p=>new URL(p,self.registration.scope).href);
-self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets))));
+self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets.map(url=>new Request(url,{cache:"reload"}))))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith("thela-sim-")&&key!==version)await caches.delete(key);
  await self.clients.claim()
