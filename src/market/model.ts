@@ -117,7 +117,7 @@ export type Snapshot = {
   plan?: { area: string; starts: number; ends: number; radius: number };
   interest?: string[];
   favourites?: { id: number; name: string; stall: string }[];
-  notes: { id: number; message: string; seen: boolean }[];
+  notes: { id: number; message: string; stall?: string; seen: boolean }[];
   cases: Case[];
   offers: Offer[];
   audit: { detail: string }[];

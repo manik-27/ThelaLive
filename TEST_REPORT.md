@@ -1,5 +1,14 @@
 # Local test report
 
+## Mobile shopping release candidate
+
+- Production build including demo, lint and type checks passed. 34 Node tests passed and 15 PostgreSQL checks passed in a separate run of the integration suite, including last-stock concurrency, scheduling, privacy, deduplication, expiry and saved route ownership.
+- 23 Chrome journeys passed against isolated local data. Coverage includes anonymous denials, role selection, registration and recovery using local test mail, deals, wishlist and language persistence, scheduled publication, list import, both walking routes, request acceptance, multi-stall cancellation, replay, visit quote, arrival, OTP and feedback. Demo was also tested offline after caching. No live purchases or new external email tests.
+- 56 [screenshots](docs/mobile/) cover 360, 390, 412 and 1280 CSS pixels. No horizontal document overflow on those walkthrough screens. Pickup codes masked. Local load smoke recorded 240/240 catalog reads at concurrency 12 and one successful competing reservation plus 31 expected conflicts at concurrency 16, zero errors. This is not a production capacity estimate.
+- The ODbL extract contains 2,626 features including 759 road segments, 1,754 building outlines, 74 points of interest and three localities. See [source](demo/map-source.txt). All 12 simulated paths tested against mapped edges. Labels depend on zoom and space.
+- Android reference checked statically for OSMDroid, MAPNIK, corridor matching and shopping/walking labels. No verified isolated offline emulator was available. Screenshots are of the web app. Physical installation, real GPS walks, full translation of all messages and background notification delivery are unverified. Older reports below describe earlier releases.
+
+
 ## Pattanagere map preview on preview/vendor-first
 
 Local verification only. The previous build remains available on backup/street-57cab93.

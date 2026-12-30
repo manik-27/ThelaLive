@@ -68,16 +68,16 @@ export function Tracking({
         {visit && accepted
           ? "including ₹" + visit.amount + " visit fee"
           : "items"}{" "}
-        · Pay directly
+        · {translate("Pay directly", locale)}
       </p>
       {visit && (
         <button className="return" onClick={openVisit}>
           {visit.state === "requested"
-            ? "Awaiting vendor quote"
+            ? translate("Awaiting vendor quote", locale)
             : visit.state === "countered"
-              ? "Review counteroffer"
+              ? translate("Review counteroffer", locale)
               : visit.state === "arrived"
-                ? "Vendor arrived"
+                ? translate("Vendor arrived", locale)
                 : "Visit agreed"}{" "}
           · ₹{visit.amount} →
         </button>

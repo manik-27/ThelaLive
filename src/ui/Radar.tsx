@@ -8,6 +8,7 @@ import type { Point } from "../market/rules";
 import { Diagram } from "./Diagram";
 import type { Map as Street, Marker } from "maplibre-gl";
 type Props = {
+  follow?: boolean;
   line?: number[][];
   journey?: "walk" | "visit" | "pending" | "arrived";
   vendors: Listing[];
@@ -27,6 +28,7 @@ export default function Radar({
   expanded = false,
   inventory = false,
   line,
+  follow,
   journey,
 }: Props) {
   const [open, toggle] = useState(expanded),
@@ -41,6 +43,8 @@ export default function Radar({
     map = useRef<Street | undefined>(undefined),
     pins = useRef<Marker[]>([]);
   const points = vendors.filter((v) => v.lat != null && v.lng != null);
+  if (line) points.sort((a, b) => a.key!.localeCompare(b.key!));
+  const pathKey = JSON.stringify(line || []);
   const current = points.find((v) => v.key === selected);
   const key = JSON.stringify(points.map((v) => v.key)),
     initial = useRef(points),
@@ -50,7 +54,7 @@ export default function Radar({
     callback.current = choose;
   });
   useEffect(() => {
-    if (!open || failed || key === "[]") return;
+    if (!open || failed || (key === "[]" && pathKey === "[]")) return;
     let active = true,
       instance: Street | undefined;
     const blocked = () => {
@@ -62,7 +66,9 @@ export default function Radar({
       if (!active || !host.current) return;
       const bounds = new m.LngLatBounds();
       initial.current.forEach((v) => bounds.extend([v.lng!, v.lat!]));
-      line?.forEach((p) => bounds.extend([p[0], p[1]]));
+      (JSON.parse(pathKey) as number[][]).forEach((p) =>
+        bounds.extend([p[0], p[1]]),
+      );
       const streets = demo ? await localData() : null;
       if (!active || !host.current) return;
       const view = (instance = new m.Map({
@@ -98,7 +104,7 @@ export default function Radar({
         if (host.current) host.current.dataset.zoom = view.getZoom().toFixed(3);
       });
       view.on("resize", () => {
-        if (view.getContainer().clientWidth > 150)
+        if (!focus.current && view.getContainer().clientWidth > 150)
           view.fitBounds(bounds, { padding: 52, maxZoom: 17, duration: 0 });
       });
       view.addControl(new m.NavigationControl({ showCompass: false }));
@@ -179,11 +185,12 @@ export default function Radar({
       active = false;
       clearTimeout(timeout);
       instance?.remove();
+      ready(false);
       map.current = undefined;
       focus.current = "";
       pins.current = [];
     };
-  }, [open, failed, key, demo]);
+  }, [open, failed, key, demo, pathKey]);
   const geometry = JSON.stringify(
     points.map((v) => [v.lng, v.lat, v.key, v.state]),
   );
@@ -244,7 +251,7 @@ export default function Radar({
         : [],
     });
     if (host.current) host.current.dataset.route = String(route.length);
-    if (demo && focus.current !== selected) {
+    if (demo && focus.current !== selected && (rows.length || route.length)) {
       focus.current = selected;
       const coords = route.length ? route : rows.map(([x, y]) => [x, y]);
       const xs = coords.map((a) => a[0]),
@@ -256,13 +263,36 @@ export default function Radar({
     }
     return () => frames.forEach(cancelAnimationFrame);
   }, [geometry, loaded, origin, selected, demo, line, journey]);
+  const lat = origin?.lat,
+    lng = origin?.lng;
+  useEffect(() => {
+    if (!follow || lat == null || lng == null || !loaded || !map.current)
+      return;
+    const view = map.current;
+    if (view.isMoving() && !demo) return;
+    view.easeTo({
+      center: [lng, lat],
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? 0
+        : 200,
+      easing: (x) => x,
+    });
+  }, [follow, lat, lng, loaded, demo]);
+  const hasOrigin = !!origin;
+  const currentOrigin = useRef(origin);
+  useEffect(() => {
+    currentOrigin.current = origin;
+    if (origin && customer.current && !journey)
+      customer.current.setLngLat([origin.lng, origin.lat]);
+  }, [origin, journey]);
   useEffect(() => {
     const view = map.current;
-    if (!view || !origin || !loaded) return;
+    if (!view || !hasOrigin || !loaded) return;
     let pin: Marker | undefined,
       active = true;
     import("maplibre-gl").then((m) => {
-      if (!active) return;
+      const origin = currentOrigin.current;
+      if (!active || !origin) return;
       const el = document.createElement("b");
       el.className = "myPoint";
       el.textContent = demo ? "You · demo" : "You";
@@ -275,7 +305,7 @@ export default function Radar({
       pin?.remove();
       customer.current = undefined;
     };
-  }, [loaded, origin, key, open, failed, demo]);
+  }, [loaded, hasOrigin, key, open, failed, demo]);
   useEffect(() => {
     if (
       !demo ||
@@ -341,15 +371,17 @@ export default function Radar({
         <>
           <p className="mapHint">
             {demo
-              ? "Pattanagere, Bengaluru · simulated carts & customer."
+              ? "Pattanagere, Bengaluru · " +
+                translate("Simulated carts and customer", locale) +
+                "."
               : "OpenStreetMap · vendor positions. Street labels depend on coverage."}{" "}
             {demo
               ? current
                 ? "Estimated walk · not navigation."
-                : "Tap a pin."
+                : translate("Tap a pin.", locale)
               : "Select a pin. Lines are estimates."}
           </p>
-          {!points.length ? (
+          {!points.length && !line?.length ? (
             <p>No shared locations available.</p>
           ) : failed ? (
             demo ? (
@@ -404,20 +436,22 @@ export default function Radar({
               <span>
                 {translate("Simulated movement", locale)} ·{" "}
                 {journey === "pending"
-                  ? "Waiting for visit agreement"
+                  ? translate("Waiting for visit agreement", locale)
                   : journey === "arrived"
-                    ? "Vendor arrived"
+                    ? translate("Vendor arrived", locale)
                     : remaining === 0
-                      ? "Arrived in preview"
+                      ? translate("Arrived in preview", locale)
                       : (journey === "visit"
-                          ? "Cart approaching"
-                          : "Walking to stall") +
+                          ? translate("Cart approaching", locale)
+                          : translate("Walking to stall", locale)) +
                         " · " +
                         remaining +
                         "s preview"}
               </span>
               {["walk", "visit"].includes(journey) && (
-                <button onClick={() => again((n) => n + 1)}>Replay</button>
+                <button onClick={() => again((n) => n + 1)}>
+                  {translate("Replay", locale)}
+                </button>
               )}
             </div>
           )}

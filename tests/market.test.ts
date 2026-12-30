@@ -59,6 +59,85 @@ test("PostgreSQL transactions, roles, sessions and moderation", async (t) => {
     db.transaction((tx) => command(tx, u, a, f, now));
   const state = (u: Actor) => db.transaction((tx) => snapshot(tx, u, now));
   let code = "";
+  await t.test(
+    "scheduled interest requires consent and stock, is private, time bounded and deduplicated",
+    async () => {
+      const customer = { ...buyer, email_verified: true };
+      const plan = {
+        lat: 12.92203,
+        lng: 77.49907,
+        starts: now + 1000,
+        ends: now + 60000,
+        area: "Pattanagere",
+        radius: 100,
+        consent: true,
+      };
+      await assert.rejects(act(buyer, "publishList", plan));
+      await assert.rejects(
+        act(customer, "publishList", { ...plan, consent: false }),
+      );
+      await assert.rejects(act(vendor, "publishList", plan));
+      await assert.rejects(act(customer, "participate", { enabled: true }));
+      await execute(
+        "update users set email_verified=true where role='customer'",
+      );
+      await act(customer, "publishList", plan);
+      assert.deepEqual((await state(vendor)).interest, []);
+      await execute("update items set qty=15");
+      await act(vendor, "participate", { enabled: true });
+      assert.deepEqual((await state(vendor)).interest, []);
+      await execute("update items set qty=2");
+      const view = await state(vendor);
+      assert.equal(view.plan, undefined);
+      assert.equal(view.interest?.length, 1);
+      assert.match(view.interest![0], /Tomatoes.*2 kg/);
+      assert.doesNotMatch(
+        JSON.stringify([view.interest, view.notes]),
+        /Asha|12\.922|77\.499|@|11111111/,
+      );
+      assert.equal((await state(customer)).notes.length, 0);
+      const check = (time: number) =>
+        db.transaction((tx) => snapshot(tx, customer, time));
+      await execute("update vendors set lat=12.924 where area='Pattanagere'");
+      assert.equal((await check(plan.starts)).notes.length, 0);
+      await execute("update vendors set lat=12.922 where area='Pattanagere'");
+      const hit = await check(plan.starts);
+      assert.match(
+        hit.notes[0].message,
+        /Nearby.*Rose Street Greens.*Tomatoes/,
+      );
+      assert.equal((await check(plan.starts + 1)).notes.length, 1);
+      assert.equal((await state(vendor)).notes.length, 1);
+      await act(customer, "readNotes", { id: hit.notes[0].id });
+      assert.equal((await state(customer)).notes[0].seen, true);
+      await act(customer, "unpublish", {});
+      assert.deepEqual((await state(vendor)).interest, []);
+      await act(customer, "publishList", plan);
+      assert.equal((await check(plan.ends)).notes.length, 0);
+      await act(customer, "unpublish", {});
+      await act(vendor, "participate", { enabled: false });
+      await execute(
+        "update items set qty=1;update users set email_verified=false;delete from notes where message like 'Route interest%' or message like 'Nearby%'",
+      );
+    },
+  );
+  await t.test("walks validate geometry and stay private", async () => {
+    const route = {
+      label: "To market",
+      points: "[[77.49,12.92],[77.491,12.922]]",
+    };
+    await assert.rejects(
+      act(buyer, "saveWalk", { ...route, points: "[[1,1],[1,1]]" }),
+    );
+    await assert.rejects(act(vendor, "saveWalk", route));
+    await act(buyer, "saveWalk", route);
+    const id = (await state(buyer)).walks![0].id;
+    assert.equal((await state(vendor)).walks?.length, 0);
+    await assert.rejects(act(other, "deleteWalk", { id }));
+    await act(buyer, "saveWalk", { ...route, id, label: "New route" });
+    assert.equal((await state(buyer)).walks![0].label, "New route");
+    await act(buyer, "deleteWalk", { id });
+  });
   await t.test("session expiry and role escalation", async () => {
     const f = {
       email: "test@example.invalid",

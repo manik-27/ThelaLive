@@ -114,7 +114,7 @@ export function DemoProfile({
     const offset = Date.now() - data.now;
     const timer = setInterval(() => tick(Date.now() - offset), 1000);
     return () => clearInterval(timer);
-  }, [data.me.id]);
+  }, [data.me.id, data.now]);
   const active = data.holds.filter(
     (h) =>
       h.id === h.batch &&

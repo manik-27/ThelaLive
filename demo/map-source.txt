@@ -8,6 +8,6 @@ One XML extract retrieved 2026-12-30 UTC via
 https://api.openstreetmap.org/api/0.6/map?bbox=77.492,12.915,77.508,12.931
 SHA-256 6b5fdf222923c190d9e4608aa7d0694f775b5f075afe73b9b14d608541683665
 Full ways crossing the request boundary may extend beyond the viewing area.
-Filter ways, discard private metadata and addresses, and calculate six shortest
+Filter ways, discard private metadata and addresses, and calculate twelve shortest
 paths on a subset of connected street edges with scripts/pattanagere.py.
 Indicative only. Crossings, closures and pedestrian safety are not evaluated.

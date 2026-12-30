@@ -2,9 +2,9 @@
 
 | Area | Status | Evidence or remaining work |
 | --- | --- | --- |
-| Vendor-first shopping preview | Local only | Two entry paths, simulated map, separate list and hold, seller groups, pickup and vendor handoff. [Preview images](docs/preview/) |
-| Pattanagere street preview | Local only | Offline OSM data, connected street paths, simulated movement, direct sign-in demo shortcut. Backup branch backup/street-57cab93 |
-| Preview release | Awaiting design approval | Keep both public URLs, original Android APK and existing production data unchanged. Local baseline c313463, branch preview/vendor-first |
+| Mobile customer flow | Release candidate verified locally | Four tabs, profile, direct sign-in, independent demo, grouped tracking. [Browser evidence](docs/mobile/) |
+| Scheduled lists and saved routes | Tested | Migration 007 is additive. Matching on market activity. No guaranteed background alerts |
+| Map and simulation | Tested in Chrome | 12 simulated sellers, 58 listings, 12 mapped tracks. Rollback source e19f6ba and Pages f5be7bd |
 | Email verification and password reset | Verified live | Six delivered links across three temporary accounts. Recovery fallback tested |
 | Local sign-in, authorization, admin verification | Tested | Chrome and PostgreSQL integration tests |
 | Inventory, holds, pickup, negotiation and complaint review | Tested | Three-account journey, concurrent reservations and stock restoration |

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { corridor, distance, sharedPoint } from "../market/rules";
+import { corridor, distance, sharedPoint, dayIST } from "../market/rules";
 import type { Snapshot, Fields } from "../market/model";
 import Radar from "./Radar";
 import tracks from "../../demo/tracks.json";
@@ -165,7 +165,7 @@ export function Routes({ data, act, demo }: Props) {
           <h3>{walk.label}</h3>
           <button onClick={() => set(0)}>← All routes</button>
           <p>Only sellers within 80 m of this path · estimated walk</p>
-          {vendors.length ? (
+          {
             <Radar
               demo={!!demo}
               line={walk.points}
@@ -175,9 +175,8 @@ export function Routes({ data, act, demo }: Props) {
               selected={stall}
               choose={choose}
             />
-          ) : (
-            <p>No vendors on this route right now.</p>
-          )}
+          }
+          {!vendors.length && <p>No vendors on this route right now.</p>}
           {vendors.map((v) => (
             <details key={v.key} open={v.key === stall}>
               <summary
@@ -189,7 +188,12 @@ export function Routes({ data, act, demo }: Props) {
                 {v.name} · {v.eta} min · {v.area}
               </summary>
               {data.products
-                .filter((p) => p.vendor === v.key && p.stock)
+                .filter(
+                  (p) =>
+                    p.vendor === v.key &&
+                    p.stock &&
+                    p.fresh_until >= dayIST(data.now),
+                )
                 .map((p) => (
                   <p key={p.id}>
                     {p.name} · ₹{p.price}/{p.unit} · {p.stock} available
@@ -209,7 +213,7 @@ export function Routes({ data, act, demo }: Props) {
                   choose("");
                 }}
               >
-                I'm walking this route
+                I&apos;m walking this route
               </button>
               <Editor walk={w} act={act} demo={demo} />
               <button onClick={() => act("deleteWalk", { id: w.id })}>

@@ -36,8 +36,10 @@ test("mobile entry, sample market, map and offline cache", async ({
   await page.getByText(/Install ThelaLive app/).click();
   await expect(page.getByText(/iPhone/)).toBeVisible();
   await page.getByText("Close", { exact: true }).click();
-  await expect(page.getByText(/Continue as guest|Live Marketplace/)).toHaveCount(0);
-  await expect(page.getByRole("link",{name:/Explore Demo/})).toHaveCount(1);
+  await expect(
+    page.getByText(/Continue as guest|Live Marketplace/),
+  ).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Explore Demo/ })).toHaveCount(1);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -47,7 +49,7 @@ test("mobile entry, sample market, map and offline cache", async ({
   await expect(page.getByText(/Offline sample/)).toBeVisible();
   expect(
     await page.evaluate(async () => {
-      const c = await caches.open("thela-offline-3");
+      const c = await caches.open("thela-offline-4");
       return (await c.keys()).every((r) =>
         /^\/(produce\/\d+\.webp|offline\.html)$/.test(new URL(r.url).pathname),
       );

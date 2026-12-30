@@ -60,7 +60,10 @@ export default function Workspace({
   const t = (key: string) => translate(key, locale);
   useEffect(() => {
     let active = true;
+    let refreshing = false;
     async function refresh() {
+      if (refreshing || inFlight.current) return;
+      refreshing = true;
       try {
         const s = await repo.read();
         if (active) {
@@ -77,6 +80,8 @@ export default function Workspace({
           setIssue((e as Error).message);
           setData(undefined);
         }
+      } finally {
+        refreshing = false;
       }
     }
     refresh();
@@ -192,6 +197,8 @@ export default function Workspace({
     p.discount <= (data.vendors.find((v) => v.id === p.vendor)?.cap ?? 0)
       ? Math.round((p.price * (100 - p.discount)) / 100)
       : p.price;
+  const [searching, searchMode] = useState(false);
+  const [menu, showMenu] = useState(false);
   const lastScroll = useRef(0);
   useEffect(() => {
     function restore(e: PopStateEvent) {
@@ -219,6 +226,7 @@ export default function Workspace({
         "",
       );
     }
+    if (!search) findStall(undefined);
     searchMode(search);
     if (next === "Cart" && current === "Market")
       lastScroll.current = window.scrollY;
@@ -229,8 +237,7 @@ export default function Workspace({
     setMsg("");
     window.scrollTo(0, 0);
   }
-  const [searching, searchMode] = useState(false);
-  const [menu, showMenu] = useState(false);
+  const [match, findStall] = useState<string>();
   const [home, resetHome] = useState(0);
   const shop = useShopping(
     data,
@@ -417,9 +424,25 @@ export default function Workspace({
               <Guide />
             )}
             {me.role === "customer" &&
+              !data.notes[0]?.seen &&
               data.notes[0]?.message.startsWith("Nearby") &&
+              (!data.notes[0].stall || data.plan) &&
               !["Notifications", "Pickups", "Cart"].includes(current) && (
-                <p className="notice">{data.notes[0].message}</p>
+                <p className="notice" role="status">
+                  {data.notes[0].message}
+                  {data.notes[0].stall && (
+                    <button
+                      className="return"
+                      onClick={() => {
+                        findStall(data.notes[0].stall);
+                        resetHome((n) => n + 1);
+                        go("Market", true);
+                      }}
+                    >
+                      View stock →
+                    </button>
+                  )}
+                </p>
               )}
             {msg && (
               <p className="notice" role="status">
@@ -443,7 +466,13 @@ export default function Workspace({
                       save={(name, unit) => act("list", { name, unit })}
                       shop={shop}
                       demo={demo}
-                      intent={!home && !initialPractice ? intent : undefined}
+                      intent={
+                        searching && match
+                          ? match
+                          : !home && !initialPractice
+                            ? intent
+                            : undefined
+                      }
                       data={data}
                       frm={frm}
                       pos={pos}
@@ -954,6 +983,7 @@ export default function Workspace({
                         </details>
                       )}
                       {c.evidence && (
+                        // eslint-disable-next-line @next/next/no-img-element -- private inline evidence must stay local
                         <img
                           className="picture"
                           src={c.evidence}

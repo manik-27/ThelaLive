@@ -1,3 +1,5 @@
+import { useLocale } from "./locale";
+import { translate } from "./i18n";
 import { useState, useEffect } from "react";
 import type { Product, Snapshot, Fields } from "../market/model";
 import type { Shop } from "./Cart";
@@ -36,6 +38,9 @@ export function WalkList({
   shop: Shop;
   openProfile: () => void;
 }) {
+  const [locale] = useLocale(),
+    t = (s: string) => translate(s, locale);
+  const [follow, track] = useState(false);
   const [route, pick] = useState(0),
     [active, start] = useState(false),
     [paused, pause] = useState(false),
@@ -49,8 +54,9 @@ export function WalkList({
   const length = path
     .slice(1)
     .reduce((sum, p, i) => sum + distance(point(path[i]), point(p)), 0);
+  const routeId = walk?.id;
   useEffect(() => {
-    if (!active || paused || !walk) return;
+    if (!active || paused || !routeId) return;
     if (demo) {
       const id = setInterval(
         () => advance((v) => Math.min(length, v + 2)),
@@ -76,7 +82,7 @@ export function WalkList({
       { timeout: 10000, enableHighAccuracy: true },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, [active, paused, demo, length, walk?.id]);
+  }, [active, paused, demo, length, routeId]);
   if (!active || !walk)
     return (
       <>
@@ -85,7 +91,7 @@ export function WalkList({
           {walk ? (
             <>
               <label>
-                Saved route
+                {t("Saved route")}
                 <select value={walk.id} onChange={(e) => pick(+e.target.value)}>
                   {data.walks?.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -107,12 +113,12 @@ export function WalkList({
                   choose("");
                 }}
               >
-                {demo ? "Start Walking " : "Use my GPS · Start Walking "}
+                {!demo && "Use my GPS · "}
                 {walk.label === "College to Home"
-                  ? "Home"
+                  ? t("Start Walking Home")
                   : walk.label === "College to Metro"
-                    ? "to Metro"
-                    : walk.label}
+                    ? t("Start Walking to Metro")
+                    : t("Start Walking") + " " + walk.label}
               </button>
               {!data.items.length && <p>Add an item to start walking.</p>}
             </>
@@ -212,13 +218,17 @@ export function WalkList({
       <h2>{walk.label}</h2>
       <p>
         {demo
-          ? "Simulated walk · 10 m/s preview"
+          ? t("Simulated walk") + " · 10 m/s preview"
           : "GPS walk · estimated segment"}{" "}
         · {Math.round(length)} m · {matches.length} matching stalls
       </p>
       <div className="controls">
         <button onClick={() => pause(!paused)}>
-          {paused ? "Resume" : "Pause"}
+          {locale
+            ? t(paused ? "Resume walk" : "Pause walk")
+            : paused
+              ? "Resume"
+              : "Pause"}
         </button>
         <button
           onClick={() => {
@@ -234,7 +244,10 @@ export function WalkList({
             );
           }}
         >
-          Stop walk
+          {t("Stop walk")}
+        </button>
+        <button aria-pressed={follow} onClick={() => track(!follow)}>
+          {t("Follow me")} · {follow ? "ON" : "OFF"}
         </button>
       </div>
       {hint && <p role="alert">{hint}</p>}
@@ -243,6 +256,7 @@ export function WalkList({
         demo={!!demo}
         expanded
         origin={origin}
+        follow={follow && !paused}
         line={path}
         vendors={matches}
         selected={stall}
@@ -277,7 +291,7 @@ export function WalkList({
                   })
                 }
               >
-                Mark fulfilled
+                {t("Mark fulfilled")}
               </button>
             </div>
           ))}

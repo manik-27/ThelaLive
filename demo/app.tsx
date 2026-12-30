@@ -76,7 +76,7 @@ function Demo() {
     const who = async () =>
       (
         await db.query<Actor>(
-          "select id,name,role,address from users where id=$1",
+          "select id,name,role,address,email_verified from users where id=$1",
           [role === "vendor" ? seller : ids[role]],
         )
       ).rows[0];
@@ -86,7 +86,7 @@ function Demo() {
         return db.transaction(async (tx) => {
           const t = now();
           await expire(tx, t);
-          for (const name of Object.keys(tracks)) {
+          const positions = Object.keys(tracks).map((name) => {
             const [lng, lat] = position(
               name,
               [
@@ -103,11 +103,12 @@ function Demo() {
                 ? (t - base) / 1000
                 : -1,
             );
-            await tx.query(
-              "update vendors set lng=$1,lat=$2,ping=$3 where id=(select id from users where name=$4) and online",
-              [lng, lat, t, name],
-            );
-          }
+            return { name, lat, lng };
+          });
+          await tx.query(
+            "update vendors v set lng=p.lng,lat=p.lat,ping=$1 from users u join json_to_recordset($2::json) as p(name text,lat float8,lng float8) on p.name=u.name where v.id=u.id and v.online",
+            [t, JSON.stringify(positions)],
+          );
           await matchRequests(
             tx,
             { id: ids.customer, role: "customer", name: "Asha", address: "" },
@@ -201,7 +202,10 @@ function Demo() {
                 ].map((s, i) => (
                   <option
                     key={s}
-                    value={"50000000-0000-4000-8000-" + String(i + 1).padStart(12,"0")}
+                    value={
+                      "50000000-0000-4000-8000-" +
+                      String(i + 1).padStart(12, "0")
+                    }
                   >
                     {s}
                   </option>

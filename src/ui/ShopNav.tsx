@@ -55,7 +55,7 @@ export function ShopNav({
           >
             <path d={path} />
           </svg>
-          {t(name === "Shopping list" ? "My List" : name)}
+          {t(name)}
           {name === "Cart" && count > 0 && (
             <span aria-hidden="true">{count}</span>
           )}

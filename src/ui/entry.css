@@ -699,6 +699,11 @@ nav.shopNav button span {
   border-top: 1px solid #c7dac1;
 }
 @media (max-width: 760px) {
+  nav.shopNav button:last-child {
+    flex: 1.55;
+    white-space: nowrap;
+    font-size: 12px;
+  }
   nav.shopNav button {
     flex-direction: column;
     gap: 2px;

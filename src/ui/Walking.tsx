@@ -8,7 +8,6 @@ export default function Walking({
   btn,
   pos,
   location,
-  t,
   price,
 }: { data: Snapshot } & Actions & {
     pos?: Point;

@@ -10,7 +10,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow("/"));
 });
-const cacheName = "thela-offline-3";
+const cacheName = "thela-offline-4";
 const assets = [
   "/offline.html",
   ...Array.from({ length: 25 }, (_, i) => "/produce/" + i + ".webp"),
@@ -19,7 +19,7 @@ self.addEventListener("install", (e) =>
   e.waitUntil(caches.open(cacheName).then((c) => c.addAll(assets))),
 );
 self.addEventListener("activate", (e) =>
-  e.waitUntil(caches.delete("thela-offline-2")),
+  e.waitUntil(caches.delete("thela-offline-3")),
 );
 const cached = async (path) => (await caches.open(cacheName)).match(path);
 self.addEventListener("fetch", (e) => {

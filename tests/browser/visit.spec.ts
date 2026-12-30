@@ -68,6 +68,17 @@ test("independent mobile needs, visit quote, handoff, feedback and vendor plan",
   await click("Requests");
   await click("Confirm fee ₹18");
   await expect(page.getByText(/Visit agreed/)).toBeVisible();
+  await click("Pickups");
+  await expect(page.locator(".trip")).toContainText("Cart approaching");
+  const pos = () =>
+    page.locator(".orderMap .pin").first().getAttribute("style");
+  const before = await pos();
+  await expect.poll(pos).not.toBe(before);
+  await expect(page.locator(".trip")).toContainText("Arrived in preview", {
+    timeout: 16000,
+  });
+  await click("Replay");
+  await expect(page.locator(".trip")).toContainText("Cart approaching");
   await role("vendor");
   await click("Requests");
   await expect(page.getByText("West gate")).toBeVisible();

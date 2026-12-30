@@ -11,7 +11,12 @@ test("Basket ranks zero detour before cheaper detours; excludes unavailable stoc
     for (const file of [
       "db/001-market.sql",
       "db/002-preferences.sql",
-      "db/005-needs.sql","db/006-market.sql","db/007-lists.sql","demo/seed.sql",
+      "db/003-recovery.sql",
+      "db/004-email.sql",
+      "db/005-needs.sql",
+      "db/006-market.sql",
+      "db/007-lists.sql",
+      "demo/seed.sql",
     ])
       await db.exec(await readFile(file, "utf8"));
     const buyer = (

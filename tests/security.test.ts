@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
-import { actor, authenticate } from "../src/server/auth";
+import { actor, authenticate, newPassphrase } from "../src/server/auth";
 import { secureAccount, recover } from "../src/server/security";
 for (const role of ["customer", "vendor", "admin"])
   test(
@@ -87,3 +87,13 @@ for (const role of ["customer", "vendor", "admin"])
       await assert.rejects(recover(db, { ...reset, code: expired.codes[0] }));
     },
   );
+test("new passphrases allow all-lowercase and local scripts, reject trivial choices", () => {
+  for (const good of [
+    "blue mango tree",
+    "ಹಸಿರು ತರಕಾರಿ ಮಾರುಕಟ್ಟೆ",
+    "ताजा सब्जी बाजार",
+  ])
+    assert.doesNotThrow(() => newPassphrase(good));
+  for (const bad of ["             ", "short", "password12345", "abcabcabcabc"])
+    assert.throws(() => newPassphrase(bad));
+});

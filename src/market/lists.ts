@@ -24,11 +24,11 @@ export async function matchLists(tx: Transaction, me: Actor, t: number) {
   const q = await tx.query<Match>(
     `select a.id,a.owner,a.area,a.lat,a.lng,a.radius,a.starts,a.ends,v.lat x,v.lng y,v.id vendor,u.name stall,
  string_agg(distinct p.name||' ('||i.qty||' '||p.unit||', '||p.stock||' available)',', ') items
- from plans a join items i on a.owner=i.owner join users b on b.id=a.owner and not b.disabled
+ from plans a join items i on a.owner=i.owner join users b on b.id=a.owner and not b.disabled and b.email_verified
  join products p on lower(p.name)=lower(i.name) and lower(p.unit)=lower(i.unit) and p.stock>=i.qty
  join vendors v on p.vendor=v.id join users u on u.id=v.id and not u.disabled
  where a.ends>$1 and v.participates and v.online and v.status='approved' and v.lat is not null and v.lng is not null
- and v.ping between $1-120000 and $1 and p.fresh_until>=$2::date
+ and v.ping between $1-120000 and $1 and p.fresh_until>=greatest($2::date,(to_timestamp(a.starts/1000.0) at time zone 'Asia/Kolkata')::date)
  and (a.owner=$3 or v.id=$3)
  group by a.id,v.id,u.name`,
     [t, dayIST(t), me.id],
@@ -64,8 +64,15 @@ export async function matchLists(tx: Transaction, me: Actor, t: number) {
             " min walk";
       await tx.query(
         `with claimed as (insert into plan_events(plan,vendor,kind) select id,$2,$3 from plans where id=$1 on conflict do nothing returning plan)
- insert into notes(owner,message) select $4,$5 from claimed`,
-        [m.id, m.vendor, kind, kind === "plan" ? m.vendor : m.owner, msg],
+ insert into notes(owner,message,source_plan,stall) select $4,$5,plan,$6 from claimed`,
+        [
+          m.id,
+          m.vendor,
+          kind,
+          kind === "plan" ? m.vendor : m.owner,
+          msg,
+          kind === "nearby" ? m.stall : null,
+        ],
       );
     }
   }

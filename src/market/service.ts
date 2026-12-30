@@ -144,7 +144,7 @@ export async function snapshot(
       [me.id],
     ),
     notes: await q(
-      "select id,message,seen from notes where owner=$1 order by id desc limit 50",
+      "select id,message,seen,stall from notes where owner=$1 order by id desc limit 50",
       [me.id],
     ),
     feedback: await q(
