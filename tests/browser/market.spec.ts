@@ -24,15 +24,20 @@ test("standalone demo with live API blocked, three roles and reset", async ({
     ),
   ).toBeTruthy();
   await page
-    .locator("section.panel")
-    .filter({ has: page.getByRole("heading", { name: "Rose Street Greens" }) })
+    .locator(".stallCard")
+    .filter({ hasText: "Rose Street Greens" })
+    .click();
+  await page
+    .locator(".goods")
+    .filter({ has: page.getByRole("heading", { name: "Tomatoes" }) })
     .getByRole("button", { name: "Add to Cart" })
     .first()
     .click();
   await page.locator(".cartBar").click();
-  await page.getByRole("button", { name: /Confirm simulated pickup/ }).click();
+  await page.getByRole("button", { name: /Confirm demo hold/ }).click();
   const code = await page.locator(".notice code").innerText();
   await expect(page.getByText(/Simulated.*left/).first()).toBeVisible();
+  await page.locator(".more").click();
   await page.getByLabel("Demo role").selectOption("vendor");
   await expect(
     page.getByRole("heading", { name: "Inventory", exact: true }),
@@ -41,12 +46,14 @@ test("standalone demo with live API blocked, three roles and reset", async ({
     path: "docs/screenshots/vendor-mobile.png",
     fullPage: true,
   });
+  await page.locator(".more").click();
   await page.getByRole("button", { name: "Pickups", exact: true }).click();
   const h = page.locator("article").first();
   await h.getByRole("button", { name: "Accept", exact: true }).click();
   await h.getByLabel("Pickup code").fill(code);
   await h.getByRole("button", { name: "Complete", exact: true }).click();
   await expect(h).toContainText("completed");
+  await page.locator(".more").click();
   await page.getByLabel("Demo role").selectOption("admin");
   await page.setViewportSize({ width: 1280, height: 820 });
   await expect(page.getByRole("heading", { name: "Desk" })).toBeVisible();
@@ -73,12 +80,16 @@ test("live registration, private list persistence and logout", async ({
   await page.getByLabel("Email").fill(crypto.randomUUID() + "@example.invalid");
   await page.getByLabel("Password").fill(crypto.randomUUID());
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.getByRole("button", { name: "Walking", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Shopping list", exact: true })
+    .click();
   await page.getByLabel("Name", { exact: true }).fill("Cucumber");
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(page.getByText("Cucumber")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Walking", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Shopping list", exact: true })
+    .click();
   await expect(page.getByText("Cucumber")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -99,6 +110,7 @@ test("static artifact on its own origin, localized hold and map controls", async
     const mime: Record<string, string> = {
       html: "text/html",
       js: "text/javascript",
+      mjs: "text/javascript",
       css: "text/css",
       wasm: "application/wasm",
       png: "image/png",
@@ -116,6 +128,7 @@ test("static artifact on its own origin, localized hold and map controls", async
   await expect(
     page.getByRole("heading", { name: "Market", exact: true }),
   ).toBeVisible();
+  await page.locator(".stallCard").first().click();
   await page.getByLabel("Language").selectOption("1");
   await expect(
     page.getByRole("button", { name: "कार्ट में जोड़ें" }).first(),
@@ -128,7 +141,7 @@ test("static artifact on its own origin, localized hold and map controls", async
   await expect(
     page.getByRole("button", { name: "கூடையில் சேர்" }).first(),
   ).toBeVisible();
-  await page.locator("summary").filter({ hasText: "Radar map" }).click();
+
   await expect(page.locator(".map canvas")).toBeVisible();
   await page.getByRole("link", { name: "Screenshot walkthrough" }).click();
   await expect(

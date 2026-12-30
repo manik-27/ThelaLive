@@ -5,11 +5,22 @@ test("independent mobile needs, visit quote, handoff, feedback and vendor plan",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route("**/api/**", (r) => r.abort());
   await page.goto("/demo/index.html");
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
-  const role = (user: string) =>
-    page.getByLabel("Demo role").selectOption(user);
-  await click("Skip");
+  const menu = async () => {
+    await page.locator(".workhead").waitFor();
+    if (!(await page.getByLabel("Demo role").isVisible()))
+      await page.locator(".more").click();
+  };
+  const click = async (name: string) => {
+    if (["Needs", "Pickups", "Requests", "Cases"].includes(name)) await menu();
+    await page
+      .getByRole("button", { name, exact: true })
+      .click({ timeout: 9000 });
+  };
+  const role = async (user: string) => {
+    await menu();
+    await page.getByLabel("Demo role").selectOption(user);
+    await expect(page.locator(".market-label").first()).toContainText(user);
+  };
   await click("Needs");
   await page.getByText(/Needs alerts ·/).click();
   await page.getByLabel("Produce needed").fill("Tomatoes");
@@ -20,15 +31,21 @@ test("independent mobile needs, visit quote, handoff, feedback and vendor plan",
   await expect(page.getByRole("searchbox")).toBeFocused();
   await page.getByRole("searchbox").fill("Tomatoes");
   await page
-    .locator("section.panel")
-    .filter({ has: page.getByRole("heading", { name: "Rose Street Greens" }) })
+    .locator(".stallCard")
+    .filter({ hasText: "Rose Street Greens" })
+    .click();
+  await page
+    .locator(".goods")
+    .filter({ has: page.getByRole("heading", { name: "Tomatoes" }) })
     .getByRole("button", { name: "Add to Cart" })
     .click();
   await expect(page.locator(".shopNav span")).toHaveText("1");
   await click("Home");
   await expect(page.getByRole("searchbox")).toHaveValue("");
   await click("Cart");
-  await click("Request vendor to visit me");
+  await page
+    .getByRole("combobox", { name: "Collection" })
+    .selectOption("visit");
   await page.getByLabel(/Safe meeting point/).fill("West gate");
   await page.getByLabel(/Share this description/).check();
   await click("Hold stock and request visit · ₹26");
@@ -38,7 +55,7 @@ test("independent mobile needs, visit quote, handoff, feedback and vendor plan",
   await role("vendor");
   await expect(page.getByText(/synthetic sales history/)).toBeVisible();
   await expect(page.getByText(/estimated sales · Bring/).first()).toBeVisible();
-  await page.getByLabel("Planning area").selectOption("Metro Road");
+  await page.getByLabel("Planning area").selectOption("Pattanagere Main Road");
   await expect(page.getByText(/Insufficient history/).first()).toBeVisible();
   await click("Requests");
   await expect(page.getByText("West gate")).toHaveCount(0);

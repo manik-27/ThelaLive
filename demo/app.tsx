@@ -1,3 +1,5 @@
+import tracks from "./tracks.json";
+import { position } from "./movement";
 import "../src/ui/diagram.css";
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,6 +11,8 @@ import { snapshot, expire, command } from "../src/market/service";
 import "../src/ui/market.css";
 import "../src/ui/entry.css";
 import "maplibre-gl/dist/maplibre-gl.css";
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("./demo-sw.js").catch(() => {});
 const start = Date.now(),
   base = Date.parse("2026-12-25T19:45:00+05:30");
 const now = () => base + (Date.now() - start);
@@ -31,25 +35,18 @@ async function init() {
   await db.exec(await load("./needs.sql"));
   await db.exec(await load("./upgrade.sql"));
   await db.exec(await load("./seed.sql"));
-  await db.transaction(async (tx) => {
-    const buyer = (
-      await tx.query<Actor>(
-        "select id,name,address,role from users where id=$1",
-        [ids.customer],
-      )
-    ).rows[0];
-    await command(tx, buyer, "hold", { id: 2, qty: 1 }, now());
-  });
+  await db.exec(await load("./neighbours.sql"));
 }
 const demoCodes: Record<number, string> = {};
 function Demo() {
+  const [seller, setSeller] = useState(ids.vendor);
   const [role, setRole] = useState<Role>("customer");
   const repo = useMemo<Repository>(() => {
     const who = async () =>
       (
         await db.query<Actor>(
           "select id,name,role,address from users where id=$1",
-          [ids[role]],
+          [role === "vendor" ? seller : ids[role]],
         )
       ).rows[0];
     return {
@@ -58,12 +55,24 @@ function Demo() {
         return db.transaction(async (tx) => {
           const t = now();
           await expire(tx, t);
-          await tx.query(
-            "update vendors set lat=$1,ping=$2 where kind='cart' and online",
-            [12.922 + 0.00015 * Math.sin((Date.now() - start) / 20000), t],
-          );
+          for (const name of Object.keys(tracks)) {
+            const [lng, lat] = position(
+              name,
+              [
+                "Rose Street Greens",
+                "Fatima Fruits",
+                "Selvi Vegetables",
+              ].includes(name)
+                ? (t - base) / 1000
+                : -1,
+            );
+            await tx.query(
+              "update vendors set lng=$1,lat=$2,ping=$3 where id=(select id from users where name=$4) and online",
+              [lng, lat, t, name],
+            );
+          }
           const result = await snapshot(tx, me, t);
-          if (me.role === "vendor") {
+          if (me.id === ids.vendor) {
             result.sales.push(...examples(t));
             result.stops.push(
               {
@@ -78,7 +87,7 @@ function Demo() {
                 unit: "bunch",
                 qty: 30,
                 period: "Evening",
-                area: "Metro Road",
+                area: "Pattanagere Main Road",
               },
             );
           }
@@ -97,15 +106,20 @@ function Demo() {
         return message;
       },
     };
-  }, [role]);
+  }, [role, seller]);
   return (
     <Workspace
-      key={role}
+      key={role + seller}
       demoCodes={role === "customer" ? demoCodes : undefined}
       repo={repo}
       demo
       tools={
         <>
+          {location.pathname.startsWith("/demo/") && (
+            <a className="liveReturn" href="../#sign-in">
+              ← Live sign in
+            </a>
+          )}
           <label>
             Demo role
             <select
@@ -117,6 +131,33 @@ function Demo() {
               ))}
             </select>
           </label>
+          {role === "vendor" && (
+            <label>
+              Demo stall
+              <select
+                value={seller}
+                onChange={(e) => setSeller(e.target.value)}
+              >
+                <option value={ids.vendor}>Rose Street Greens</option>
+                <option value="44444444-4444-4444-8444-444444444444">
+                  Metro Road Kirana
+                </option>
+                {[
+                  "Fatima Fruits",
+                  "Selvi Vegetables",
+                  "Murugan Tender Coconut",
+                  "Mohammed Kirana",
+                ].map((s, i) => (
+                  <option
+                    key={s}
+                    value={"50000000-0000-4000-8000-00000000000" + (i + 1)}
+                  >
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button onClick={() => window.location.reload()}>Reset demo</button>
         </>
       }

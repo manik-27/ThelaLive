@@ -11,10 +11,22 @@ test("mobile repeat, comparison, correction and inventory draft", async ({
   });
   await page.route("**/api/**", (r) => r.abort());
   await page.goto("/demo/index.html");
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
-  const role = (user: string) =>
-    page.getByLabel("Demo role").selectOption(user);
+  const menu = async () => {
+    await page.locator(".workhead").waitFor();
+    if (!(await page.getByLabel("Demo role").isVisible()))
+      await page.locator(".more").click();
+  };
+  const click = async (name: string) => {
+    if (["Needs", "Pickups", "Requests", "Cases"].includes(name)) await menu();
+    await page
+      .getByRole("button", { name, exact: true })
+      .click({ timeout: 9000 });
+  };
+  const role = async (user: string) => {
+    await menu();
+    await page.getByLabel("Demo role").selectOption(user);
+    await expect(page.locator(".market-label").first()).toContainText(user);
+  };
   await click("Needs");
   await page.getByText(/Needs alerts ·/).click();
   await page.getByLabel("Produce needed").fill("Tomatoes");
@@ -25,14 +37,18 @@ test("mobile repeat, comparison, correction and inventory draft", async ({
   await click("Resume alert");
   await click("Remove alert");
   await click("Home");
+  await page
+    .locator(".stallCard")
+    .filter({ hasText: "Metro Road Kirana" })
+    .click();
   const shop = page
-    .locator("section.panel")
-    .filter({ has: page.getByRole("heading", { name: "Metro Road Kirana" }) });
+    .locator(".goods")
+    .filter({ has: page.getByRole("heading", { name: "Tomatoes" }) });
   await shop.getByText("Compare pickup prices").click();
   await expect(shop).toContainText("₹26 pickup");
   await click("Set cart to 1 kg from Rose Street Greens");
   await click("Cart");
-  await click("Confirm simulated pickup · ₹26");
+  await click("Confirm demo hold · ₹26");
   const code = await page.locator(".notice code").innerText();
   await role("vendor");
   await page.getByText(/Suggested stops/).click();

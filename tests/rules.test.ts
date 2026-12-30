@@ -37,3 +37,11 @@ test("walking geometry and unit assumptions", () => {
   assert.equal(impact(2).grams, 70);
   assert.equal(impact(1).kgCO2, 0.108);
 });
+test("stale cart fixes cannot extend a pickup", async () => {
+  const { sharedPoint, pickupWindow } = await import("../src/market/rules");
+  const stop = { kind: "cart", lat: 12.93, lng: 77.5, ping: 1000000 };
+  const start = { lat: 12.92, lng: 77.5 };
+  assert.ok(pickupWindow(start, sharedPoint(stop, 1120000)).minutes > 10);
+  assert.equal(pickupWindow(start, sharedPoint(stop, 1120001)).minutes, 10);
+  assert.equal(pickupWindow(undefined, stop).minutes, 10);
+});

@@ -2,6 +2,9 @@
 
 | Area | Status | Evidence or remaining work |
 | --- | --- | --- |
+| Vendor-first shopping preview | Local only | Two entry paths, simulated map, separate list and hold, seller groups, pickup and vendor handoff. [Preview images](docs/preview/) |
+| Pattanagere street preview | Local only | Offline OSM data, connected street paths, simulated movement, direct sign-in demo shortcut. Backup branch backup/street-57cab93 |
+| Preview release | Awaiting design approval | Keep both public URLs, original Android APK and existing production data unchanged. Local baseline c313463, branch preview/vendor-first |
 | Email verification and password reset | Verified live | Six delivered links across three temporary accounts. Recovery fallback tested |
 | Local sign-in, authorization, admin verification | Tested | Chrome and PostgreSQL integration tests |
 | Inventory, holds, pickup, negotiation and complaint review | Tested | Three-account journey, concurrent reservations and stock restoration |

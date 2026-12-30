@@ -140,6 +140,7 @@ export default function Inventory({
                     </p>
                   )}
                   <Discount
+                    evening={risk?.discount}
                     p={p}
                     cap={own.cap}
                     apply={apply}

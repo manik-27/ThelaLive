@@ -79,13 +79,31 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     await seller.getByRole("button", { name: "Publish lot" }).click();
     await expect(seller.getByText(/Recorded/).first()).toBeVisible();
     await buyer.goto("/");
+    await buyer.getByRole("button", { name: /Live Marketplace/ }).click();
+    await buyer.locator(".stallCard").first().click();
+    await expect(buyer.getByText(/7 available/)).toBeVisible();
+    await buyer.getByRole("button", { name: "Find nearby vendors" }).click();
+    await expect(buyer.getByText(/Approximate estimates from/)).toBeVisible();
+    await buyer.route("https://tile.openstreetmap.org/**", (route) =>
+      route.abort(),
+    );
+    await buyer.getByText("Radar map").click();
+    await expect(buyer.locator(".diagram")).toBeVisible({ timeout: 13000 });
+    await buyer.getByRole("button", { name: "Sign in to reserve" }).click();
     await buyer.getByLabel("Email").fill("verified-shopper@example.invalid");
     await buyer.getByLabel("Password").fill(process.env.THELA_TEST_PASSWORD!);
     await buyer.getByRole("button", { name: "Sign in", exact: true }).click();
     const click = (name: string) =>
       buyer.getByRole("button", { name, exact: true }).click();
+    await expect(buyer.getByRole("searchbox")).toHaveValue("Carrots");
+    await click("Shop by Vendor");
+    await buyer.locator(".stallCard").first().click();
+    await buyer.getByRole("button", { name: "← Back to results" }).click();
+    await click("Shop by Item");
     await buyer.getByPlaceholder("Product, vendor or category").fill("Carrots");
     await expect(buyer.getByText(/Vendor-provided lot photo/)).toBeVisible();
+    await click("Save to shopping list");
+    await expect(buyer.getByText(/Saved to shopping list/)).toBeVisible();
     await click("Add to Cart");
     await click("Increase Carrots");
     await buyer.locator(".cartBar").click();
@@ -98,10 +116,11 @@ test("live vendor verification, inventory, negotiation, pickup and complaint rev
     await click("Cart");
     await click("Estimate walk with my location");
     await expect(buyer.getByText(/Approximate location in use/)).toBeVisible();
-    await click("Confirm pickup · ₹64");
+    await click("Confirm hold · ₹64");
     const code = await buyer.locator(".notice code").innerText();
     await expect(buyer.getByText(/Server status.*left/)).toBeVisible();
     await click("← Back to market");
+    await buyer.locator(".stallCard").first().click();
     await buyer.locator("summary").filter({ hasText: "Request visit" }).click();
     await buyer.getByLabel("Public meeting point").fill("Station gate");
     await buyer.getByRole("button", { name: "Request visit" }).click();

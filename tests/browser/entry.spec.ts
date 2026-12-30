@@ -36,34 +36,16 @@ test("mobile entry, sample market, map and offline cache", async ({
   await expect(page.getByText(/iPhone/)).toBeVisible();
   await page.getByText("Close", { exact: true }).click();
   await page.getByText(/Continue as guest/).click();
-  await expect(page.locator(".shelves article")).toHaveCount(25);
-  const guest = page.getByRole("navigation", { name: "Guest shortcuts" });
-  await guest.getByRole("button", { name: "Cart" }).click();
-  await expect(page.getByText("Sign in for cart")).toBeVisible();
-  await page.getByText("Keep browsing").click();
-  await guest.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText(/No live stock/)).toBeVisible();
+  await expect(page.locator(".pin")).toHaveCount(0);
+  await context.grantPermissions([]);
+  await page.getByRole("button", { name: "Find nearby vendors" }).click();
+  await expect(page.getByText(/Location unavailable/)).toBeVisible({
+    timeout: 11000,
+  });
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByLabel("Search market")).toBeFocused();
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
-  await page.getByText("Sunset deals", { exact: true }).click();
-  await expect(page.locator(".shelves article").first()).toContainText("₹32");
-  await page.getByText("All", { exact: true }).click();
-  await page.getByLabel("Search market").fill("mint");
-  await expect(page.locator(".shelves article")).toHaveCount(1);
-  await page.getByLabel("Search market").clear();
-  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
-  await page.getByText("Vendor map").click();
-  await expect(page.locator(".diagram")).toBeVisible({ timeout: 12000 });
-  await expect(page.locator("button.pin")).toHaveCount(10);
-  await page.getByRole("button", { name: "Open Mango Lane" }).click();
-  await expect(page.getByRole("heading", { name: "Mango Lane" })).toBeVisible();
-  await page.getByText("Play sample routes").click();
-  const marker = page.getByRole("button", { name: "Open Mango Lane" });
-  await expect(marker).toHaveAttribute("aria-pressed", "true");
-  const start = (await marker.boundingBox())!.x;
-  await expect
-    .poll(async () => Math.abs((await marker.boundingBox())!.x - start))
-    .toBeGreaterThan(1);
-  await page.getByText("Pause routes").click();
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
@@ -72,7 +54,7 @@ test("mobile entry, sample market, map and offline cache", async ({
   await expect(page.getByText(/Offline sample/)).toBeVisible();
   expect(
     await page.evaluate(async () => {
-      const c = await caches.open("thela-offline-2");
+      const c = await caches.open("thela-offline-3");
       return (await c.keys()).every((r) =>
         /^\/(produce\/\d+\.webp|offline\.html)$/.test(new URL(r.url).pathname),
       );
@@ -87,13 +69,10 @@ test("demo shopper tracking, basket and scoped reports", async ({ page }) => {
   await page.goto("/demo/index.html");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 10000 });
-  await click("Explore sample market");
-  await expect(page.locator(".shelves article")).toHaveCount(25);
-  await click("Back to demo");
-  await click("Walking");
+  await click("Shopping list");
   await expect(page.getByText(/Nearby basket/)).toBeVisible();
   await click("Pickups");
-  await expect(page.getByText(/Waiting for vendor/)).toBeVisible();
+  await expect(page.getByText(/No reservations yet/)).toBeVisible();
   for (const role of ["vendor", "admin"]) {
     await page.getByLabel("Demo role").selectOption(role);
     await click("Analytics");
@@ -105,7 +84,7 @@ test("demo shopper tracking, basket and scoped reports", async ({ page }) => {
       await page
         .getByLabel("Filter by vendor")
         .selectOption({ label: "Rose Street Greens" });
-    await expect(page.locator("meter")).toHaveCount(2);
+    await expect(page.locator("meter").first()).toBeVisible();
   }
 });
 test("signed-in sample stays separate from customer list and stock", async ({
@@ -120,42 +99,16 @@ test("signed-in sample stays separate from customer list and stock", async ({
     .getByLabel("Password", { exact: true })
     .fill(process.env.THELA_TEST_PASSWORD!);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.locator(".shelves article")).toHaveCount(25);
-  await expect(page.getByText(/Practice checkout only/)).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Reserve|Add item/ }),
-  ).toHaveCount(0);
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await click("Vegetables");
-  await page.getByLabel("Search market").fill("Tomatoes");
-  await click("The Red Cart →");
+  await expect(page.getByText(/No live stock/)).toBeVisible();
+  await page.getByRole("link", { name: /Explore Demo/ }).click();
   await page
-    .locator(".shelves article")
-    .filter({ hasText: "Tomatoes" })
-    .getByRole("button", { name: "Add to Cart" })
+    .locator(".stallCard")
+    .filter({ hasText: "Rose Street Greens" })
     .click();
-  await click("Increase Tomatoes");
-  await click("← Back to results");
-  await expect(page.getByLabel("Search market")).toHaveValue("Tomatoes");
-  await expect(
-    page.getByRole("button", { name: "Vegetables" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.locator(".cartBar").click();
-  await click("Decrease Tomatoes");
-  await expect(page.getByText("Subtotal ₹32")).toBeVisible();
-  await click("← Back to market");
-  await page.locator(".brandHome").click();
-  await click("Cart");
-  await click("Confirm simulated pickup · ₹32");
-  await expect(page.locator(".practice code")).toBeVisible();
-  await expect(page.locator("header")).toContainText("SAMPLE PICKUPS");
-  await click("Simulate collection");
-  await expect(page.getByText(/Simulated pickup complete/)).toBeVisible();
-  await page.getByRole("button", { name: "Walking", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Basket Agent" }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Add to Cart" }).first().click();
+  await page.getByRole("button", { name: "Cart", exact: true }).click();
+  await page.locator(".confirmHold").click();
+  await expect(page.locator(".notice code")).toBeVisible();
   const data = await (await page.request.get("/api/market")).json();
   expect([data.items, data.products, data.holds]).toEqual([[], [], []]);
 });

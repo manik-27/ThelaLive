@@ -1,9 +1,11 @@
+import { sampleStart } from "../../demo/movement";
 import {
   incentive,
   pickupWindow,
   sharedPoint,
   type Point,
 } from "../market/rules";
+import Radar from "./Radar";
 import { StreetMap } from "./Browse";
 import { useEffect, useRef, useState } from "react";
 import type { Product, Repository, Snapshot } from "../market/model";
@@ -74,7 +76,7 @@ export function useShopping(
       price: price(p),
     };
   });
-  const simulated = mode ?? (!demo && !live.some((p) => p.stock > 0));
+  const simulated = mode ?? false;
   const inventory: Item[] = simulated
     ? practice.map((p) => ({
         ...p,
@@ -82,7 +84,11 @@ export function useShopping(
       }))
     : live;
   const active = lines.filter((l) => l.id < 0 === simulated);
-  const start = simulated || demo ? { lat: 12.921, lng: 77.5 } : origin;
+  const start = simulated
+    ? { lat: 12.921, lng: 77.5 }
+    : demo
+      ? sampleStart
+      : origin;
   const groups = [...new Set(active.map((l) => l.vendor))].map((id) =>
     active.filter((l) => l.vendor === id),
   );
@@ -136,6 +142,18 @@ export function useShopping(
   function edit(id: number, qty: number) {
     if (lock.current) return;
     const item = inventory.find((i) => i.id === id);
+    if (
+      qty > 0 &&
+      item &&
+      active.length &&
+      !active.some((l) => l.vendor === item.vendor) &&
+      !window.confirm(
+        "Add " +
+          item.stall +
+          " as a separate pickup? You will need another stop, timer and pickup code.",
+      )
+    )
+      return;
     preview(simulated);
     report("");
     update((prev) =>
@@ -274,9 +292,8 @@ export function useShopping(
       <button className="return" onClick={() => go("Market")}>
         ← Back to market
       </button>
-      <h2>
-        {label} cart · {count} items
-      </h2>
+      <h2>{count ? "Review your hold" : "Your cart"}</h2>
+      {!!active.length && <p>Check the items, then confirm to hold stock.</p>}
       {lines.length > active.length && (
         <button onClick={() => switchTo(!simulated)}>
           View {simulated ? (demo ? "demo" : "live") : "sample"} cart (
@@ -286,6 +303,98 @@ export function useShopping(
       {!active.length && (
         <p>Your cart is empty. Add produce from the market to get started.</p>
       )}
+      {groups.length > 0 && (
+        <p className="notice">
+          {groups.length === 1
+            ? "One vendor · one pickup code"
+            : groups.length +
+              " stops · separate timers and codes. Check each walking estimate before confirming."}
+        </p>
+      )}
+      {groups.map((group) => {
+        const first = group[0],
+          plan = windowFor(first);
+        return (
+          <section className="vendorGroup" key={first.vendor}>
+            <h3>
+              {first.stall} · {first.area}
+            </h3>
+            <p>
+              {simulated || demo ? "Sample start · " : ""}
+              {plan.eta
+                ? "≈ " + plan.metres + " m · " + plan.eta + " min walk estimate"
+                : "Location unavailable"}{" "}
+              · <b>{plan.minutes} min hold</b>
+            </p>
+            {plan.eta && plan.eta >= plan.minutes && (
+              <p>
+                Your walk may exceed this hold. Move closer before confirming.
+              </p>
+            )}
+            {group.map((l) => (
+              <article key={l.id}>
+                <h3>
+                  {l.name} · ₹{l.price * l.qty}
+                </h3>
+
+                <p>
+                  ₹{l.price}/{l.unit} × {l.qty}
+                </p>
+                <details className="alternates">
+                  <summary>Other sellers</summary>
+                  {inventory
+                    .filter(
+                      (p) =>
+                        p.vendor !== l.vendor &&
+                        p.name.toLowerCase() === l.name.toLowerCase() &&
+                        p.unit === l.unit &&
+                        p.stock >= l.qty &&
+                        !active.some((a) => a.id === p.id),
+                    )
+                    .map((p) => (
+                      <button
+                        key={p.id}
+                        className="return"
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              "Replace " +
+                                l.name +
+                                " from " +
+                                l.stall +
+                                " with " +
+                                p.stall +
+                                " for ₹" +
+                                p.price * l.qty +
+                                "? This may change your pickup stops.",
+                            )
+                          )
+                            return;
+                          update((old) =>
+                            old.map((row) =>
+                              row.id === l.id ? { ...p, qty: l.qty } : row,
+                            ),
+                          );
+                        }}
+                      >
+                        Swap for {p.stall} · ₹{p.price * l.qty}
+                      </button>
+                    ))}
+                </details>
+                <div className="row">
+                  {controls(l.id)}
+                  <button className="return" onClick={() => edit(l.id, 0)}>
+                    Remove
+                  </button>
+                </div>
+              </article>
+            ))}
+            <b>
+              Vendor total ₹{group.reduce((n, l) => n + l.qty * l.price, 0)}
+            </b>
+          </section>
+        );
+      })}
       {active.length > 0 && !simulated && !demo && (
         <>
           <button onClick={locate}>Estimate walk with my location</button>{" "}
@@ -296,15 +405,18 @@ export function useShopping(
       )}
       {!!active.length && !simulated && (
         <section className="fulfil">
-          <h3>How will you collect?</h3>
-          <div className="chips">
-            <button aria-pressed={!visit} onClick={() => request(false)}>
-              I will pick up
-            </button>
-            <button aria-pressed={visit} onClick={() => request(true)}>
-              Request vendor to visit me
-            </button>
-          </div>
+          <label>
+            Collection
+            <select
+              value={visit ? "visit" : "pickup"}
+              onChange={(e) => request(e.target.value === "visit")}
+            >
+              <option value="pickup">I will pick up</option>
+              <option disabled={groups.length !== 1} value="visit">
+                Request vendor to visit me
+              </option>
+            </select>
+          </label>
           {visit && (
             <>
               <p>
@@ -348,49 +460,6 @@ export function useShopping(
           )}
         </section>
       )}
-      {groups.map((group) => {
-        const first = group[0],
-          plan = windowFor(first);
-        return (
-          <section className="vendorGroup" key={first.vendor}>
-            <h3>
-              {first.stall} · {first.area}
-            </h3>
-            <p>
-              {simulated || demo ? "Sample start · " : ""}
-              {plan.eta
-                ? "≈ " + plan.metres + " m · " + plan.eta + " min walk estimate"
-                : "Location unavailable"}{" "}
-              · <b>{plan.minutes} min hold</b>
-            </p>
-            {plan.eta && plan.eta >= plan.minutes && (
-              <p>
-                Your walk may exceed this hold. Move closer before confirming.
-              </p>
-            )}
-            {group.map((l) => (
-              <article key={l.id}>
-                <h3>
-                  {l.name} · ₹{l.price * l.qty}
-                </h3>
-
-                <p>
-                  ₹{l.price}/{l.unit} × {l.qty}
-                </p>
-                <div className="row">
-                  {controls(l.id)}
-                  <button className="return" onClick={() => edit(l.id, 0)}>
-                    Remove
-                  </button>
-                </div>
-              </article>
-            ))}
-            <b>
-              Vendor total ₹{group.reduce((n, l) => n + l.qty * l.price, 0)}
-            </b>
-          </section>
-        );
-      })}
       {!!active.length && (
         <>
           <h2>Subtotal ₹{total}</h2>
@@ -417,6 +486,7 @@ export function useShopping(
             </button>
           ) : (
             <button
+              className="confirmHold"
               disabled={
                 pending ||
                 (visit &&
@@ -433,8 +503,8 @@ export function useShopping(
                 : visit
                   ? "Hold stock and request visit"
                   : simulated || demo
-                    ? "Confirm simulated pickup"
-                    : "Confirm pickup"}{" "}
+                    ? "Confirm demo hold"
+                    : "Confirm hold"}{" "}
               · ₹{total}
             </button>
           )}
@@ -510,11 +580,12 @@ export function useShopping(
       ),
     )
     .map((v) => ({
+      key: v.id,
       id: 0,
       stall: v.name,
       name: v.name,
-      lat: v.lat == null ? null : +v.lat.toFixed(3),
-      lng: v.lng == null ? null : +v.lng.toFixed(3),
+      lat: v.lat == null ? null : demo ? v.lat : +v.lat.toFixed(3),
+      lng: v.lng == null ? null : demo ? v.lng : +v.lng.toFixed(3),
       area: v.area,
       category: v.category,
       state: "Pickup",
@@ -532,15 +603,26 @@ export function useShopping(
               <h3>
                 {i || demo ? "Simulated pickup map" : "Vendor pickup map"}
               </h3>
-              <StreetMap
-                vendors={stops}
-                choose={choose}
-                selected={
-                  stops.some((v) => v.stall === selected) ? selected : ""
-                }
-                moving={false}
-                demo={!!i || demo}
-              />
+              {demo ? (
+                <Radar
+                  vendors={stops}
+                  origin={start}
+                  selected={selected || stops[0]?.key || ""}
+                  choose={choose}
+                  demo
+                  expanded
+                />
+              ) : (
+                <StreetMap
+                  vendors={stops}
+                  choose={choose}
+                  selected={
+                    stops.some((v) => v.stall === selected) ? selected : ""
+                  }
+                  moving={false}
+                  demo={!!i || demo}
+                />
+              )}
               <p>
                 {i || demo
                   ? "Practice only."
@@ -554,7 +636,7 @@ export function useShopping(
   function walk(id: string) {
     const v = data?.vendors.find((v) => v.id === id);
     const plan = pickupWindow(
-      demo ? { lat: 12.921, lng: 77.5 } : origin,
+      demo ? sampleStart : origin,
       v ? sharedPoint(v, data!.now) : undefined,
     );
     return (
@@ -586,7 +668,7 @@ export function useShopping(
     pending,
     bar: (
       <button className="cartBar" onClick={() => go("Cart")}>
-        {label} cart · {count} items · ₹{total} →
+        Review {label.toLowerCase()} hold · {count} items · ₹{total} →
       </button>
     ),
   };

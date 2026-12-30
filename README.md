@@ -27,7 +27,7 @@ For a forgotten password, choose **Recover account → Email reset link** and us
 
 ## Explore without registration
 
-Open [the fictional evening market](http://127.0.0.1:3000/demo/index.html). The role selector switches among customer, vendor and admin. The demo runs PostgreSQL in browser memory and starts at 19:45 IST with sample stock, a hold, two vendors and an open complaint. Refresh or select **Reset demo** to start again.
+Open [the fictional evening market](http://127.0.0.1:3000/demo/index.html). On mobile, open Menu. The role selector switches among customer, vendor and admin. The demo runs PostgreSQL in browser memory and starts at 19:45 IST with sample stock, a hold, six vendors and an open complaint. Refresh or select **Reset demo** to start again.
 
 To run just the static artifact, including the screenshot walkthrough, use a static HTTP server. For example, with Python 3 installed:
 
@@ -56,19 +56,19 @@ Start a review with [REVIEW_PACKET.md](REVIEW_PACKET.md). See [deployment](DEPLO
 
 ## Market entry and installation
 
-Choose Customer, Vendor or Admin before sign-in. Only customers and vendors can register. Vendors still need review. Administrators are provisioned by the owner. Verify your email in Profile before requesting visits or reserving. Continue as guest opens the public catalog. A live item can carry its name through sign-in for a fresh search. It never reserves automatically.
+The [direct sign-in screen](http://127.0.0.1:3000/#sign-in) also has Explore Demo. Use Menu → Live sign in to return from the app-hosted walkthrough. Choose Customer, Vendor or Admin before sign-in. Only customers and vendors can register. Vendors still need review. Administrators are provisioned by the owner. Verify your email in Profile before requesting visits or reserving. Live Marketplace opens the public catalog as a guest. A live item can carry its name through sign-in for a fresh search. It never reserves automatically.
 
-The sample market has 10 fictional stalls and 25 illustrated products. It uses a fixed 8 pm IST price scenario. Open Vendor map to play or pause illustrative routes. Signed-in customers can practice an entire sample checkout in memory. The independent demo also offers this preview. Use the demo’s main Market for the multi-role scenario with vendor handoff and case review. No sample records are written to the hosted database.
+Explore Demo opens the same simulated customer walkthrough as the independent site. The independent site starts directly in Market without setup or location permission. Six fictional stalls have 22 sample inventory lines including sold-out stock. Its clock starts on 25 December 2026 at 19:45 IST. The map covers real streets around Pattanagere Main Road and Global Village Road in Bengaluru. Six sample sellers, three moving carts among them, and the customer are simulated. Tap a pin to fit the estimated street walk, then View stock. The route follows mapped roads. Check actual crossings and access independently. [Map data and license](demo/map-source.txt). The browser keeps sample orders in memory. Refresh resets them.
 
-Choose Install ThelaLive app for the browser prompt or device instructions. After a successful service worker installation, reopening the homepage offline shows a saved sample catalog only. Rebuild it with `npx tsx scripts/offline.ts` after changing sample inventory and bump the cache version in public/market-sw.js. Authentication, orders and live stock require connectivity.
+Choose Install ThelaLive app for the browser prompt or device instructions. After successful caching, the offline homepage offers a saved sample catalog and a link to the interactive demo. Rebuild the saved catalog with `npx tsx scripts/offline.ts` and bump the version in public/market-sw.js after changing its data. Run `npm run demo:build` to regenerate the separate offline walkthrough. Authentication, real orders and live stock require connectivity.
 
 ## Shopping and collection
 
-Use Home or the logo to start a new search. Choose a vendor, add products and edit quantities in Cart. Use Back to keep the previous results. Review each vendor subtotal and timer. Stock is held together for the entire cart or the transaction fails. Save each vendor’s code before refreshing. Check Pickups for status, countdown and cancellation. Pay directly at collection and share the code only after checking the goods. Leave feedback if you wish.
+Use Home or the logo to start a new search. Choose Shop by Vendor for one stall’s inventory or Shop by Item to compare stalls. Save to shopping list records intent only. Add to Cart lets you review quantities before confirming a hold. Each additional vendor means another pickup. Other sellers lets you confirm a swap. Use Back to keep the previous results. Review each vendor subtotal and timer. Stock is held together for the entire cart or the transaction fails. Save each vendor’s code before refreshing. Check Pickups for status, countdown and cancellation. Pay directly at collection and share the code only after checking the goods. Leave feedback if you wish.
 
 For a visit, choose a single nearby vendor, estimate the walk in Cart and enter a safe public meeting point. Review the final fee in Requests. The vendor sees the description after you confirm. The timer continues during negotiation. A vendor can decline. Use Needs for opt-in stock alerts near a private point today. Keep the app open to see updates.
 
-In the [independent demo](https://manik-27.github.io/ThelaLive/), try Tomatoes from Rose Street Greens. Change Demo role to Vendor for the synthetic plan, Requests and Pickups. Switch back to Customer to confirm a quote or read a code. Reset demo clears the session.
+In the [independent demo](https://manik-27.github.io/ThelaLive/), try Tomatoes from Rose Street Greens. Save the pickup code and change Demo role to Vendor. Select the matching Demo stall and open Pickups. On mobile these controls are under Menu. Switch back to Customer to confirm a quote or read a code. Reset demo clears the session.
 
 ## Fresh stock and community tools
 

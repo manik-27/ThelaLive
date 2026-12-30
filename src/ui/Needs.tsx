@@ -1,3 +1,4 @@
+import { alertPoint } from "../../demo/movement";
 import { dayIST } from "../market/rules";
 function schedule(form: HTMLFormElement) {
   const f = new FormData(form);
@@ -81,7 +82,7 @@ export default function Needs({
             set("");
             void act("need", { ...fields, ...repeat, lat, lng, consent: true });
           }
-          if (demo) return save(12.922, 77.499);
+          if (demo) return save(alertPoint[1], alertPoint[0]);
           set("Checking location…");
           if (!navigator.geolocation) return set("Location unavailable");
           navigator.geolocation.getCurrentPosition(

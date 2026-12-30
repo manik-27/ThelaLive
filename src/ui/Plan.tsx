@@ -7,12 +7,14 @@ export function Discount({
   p,
   cap,
   sold,
+  evening,
   apply,
   today,
 }: {
   p: Product;
   cap: number;
   sold: number;
+  evening?: number | null;
   apply: Apply;
   today: string;
 }) {
@@ -20,7 +22,9 @@ export function Discount({
     [margin, setMargin] = useState("10"),
     [adjust, setAdjust] = useState("");
   const guard = markdown(p.price, +cost, +margin, cap, p.stock, sold);
-  const pct = Number(adjust || guard?.suggested);
+  const suggested =
+    guard && Math.min(guard.max, Math.max(guard.suggested, evening || 0));
+  const pct = Number(adjust || suggested);
   if (p.fresh_until < today || !p.stock || cap < 30)
     return <p>No eligible markdown. Check stock, date and discount cap.</p>;
   return (
@@ -28,7 +32,12 @@ export function Discount({
       <summary>Review evening markdown</summary>
       <p>
         {sold} sold today · {p.stock} left. More remaining than sold suggests
-        40%, otherwise 30%, subject to your floor. Inspect freshness first.
+        40%, otherwise 30%, subject to your floor.{" "}
+        {evening &&
+          "Evening shelf-life rule suggests " +
+            evening +
+            "%. The higher suggestion is limited by your floor and cap."}{" "}
+        Inspect freshness first.
       </p>
       <form
         onSubmit={(e) => {
@@ -74,13 +83,13 @@ export function Discount({
                 min={30}
                 max={guard.max}
                 required
-                value={adjust || guard.suggested}
+                value={adjust || suggested || 30}
                 onChange={(e) => setAdjust(e.target.value)}
               />
             </label>
             <p>
-              Minimum ₹{guard.floor} · Suggested {guard.suggested}% · Sale price
-              ₹{Math.round((p.price * (100 - pct)) / 100)} from 7:30 to 9:30 pm
+              Minimum ₹{guard.floor} · Suggested {suggested}% · Sale price ₹
+              {Math.round((p.price * (100 - pct)) / 100)} from 7:30 to 9:30 pm
               IST today.
             </p>
             <label>

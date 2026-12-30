@@ -1,4 +1,5 @@
 "use client";
+import { sampleStart } from "../../demo/movement";
 import { useEffect, useRef, useState } from "react";
 import type { Repository, Snapshot, Fields } from "../market/model";
 import { impact, sunset, dayIST } from "../market/rules";
@@ -74,14 +75,14 @@ export default function Workspace({
       }
     }
     refresh();
-    const timer = setInterval(refresh, 10000);
+    const timer = setInterval(refresh, demo ? 2000 : 10000);
     return () => {
       active = false;
       clearInterval(timer);
       if (watch.current !== undefined)
         navigator.geolocation.clearWatch(watch.current);
     };
-  }, [repo]);
+  }, [repo, demo]);
   async function act(action: string, fields: Fields = {}) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -115,16 +116,33 @@ export default function Workspace({
     <button onClick={() => act(action, f)}>{t(label)}</button>
   );
   const location = (share = false) => {
+    if (demo) {
+      locate(sampleStart);
+      return;
+    }
     if (!navigator.geolocation) {
       setMsg("Location unavailable");
       return;
     }
     const got = (p: GeolocationPosition) => {
-      const point = { lat: p.coords.latitude, lng: p.coords.longitude };
+      if (!share && p.coords.accuracy > 200) {
+        setMsg("Location too imprecise for estimates");
+        locate(undefined);
+        return;
+      }
+      const point = share
+        ? { lat: p.coords.latitude, lng: p.coords.longitude }
+        : {
+            lat: +p.coords.latitude.toFixed(3),
+            lng: +p.coords.longitude.toFixed(3),
+          };
       locate(point);
       if (share) void act("online", point);
     };
-    const fail = (e: GeolocationPositionError) => setMsg(e.message);
+    const fail = (e: GeolocationPositionError) => {
+      locate(undefined);
+      setMsg(e.message);
+    };
     if (share) {
       if (watch.current !== undefined)
         navigator.geolocation.clearWatch(watch.current);
@@ -161,7 +179,7 @@ export default function Workspace({
     me = data?.me,
     own = data?.vendors.find((v) => v.id === me?.id);
   const pickups = data?.holds.filter((h) => h.state === "completed") || [],
-    est = impact(pickups.length);
+    est = impact(pickups.filter((h) => h.batch === h.id).length);
   const price = (p: Snapshot["products"][number]) =>
     data &&
     sunset(data.now) &&
@@ -175,11 +193,13 @@ export default function Workspace({
       lastScroll.current = window.scrollY;
     if (next === "Market" && current === "Cart")
       requestAnimationFrame(() => window.scrollTo(0, lastScroll.current));
+    showMenu(false);
     setTab(next);
     setMsg("");
     window.scrollTo(0, 0);
   }
   const [searching, searchMode] = useState(false);
+  const [menu, showMenu] = useState(false);
   const [home, resetHome] = useState(0);
   const shop = useShopping(
     data,
@@ -194,7 +214,7 @@ export default function Workspace({
   );
   return (
     <>
-      <header>
+      <header className="workhead">
         <button
           className="brandHome"
           onClick={() => {
@@ -208,7 +228,7 @@ export default function Workspace({
         </button>
         <small>
           {demo
-            ? "DEMO · FICTIONAL MARKET"
+            ? "DEMO"
             : current === "Pickups" && shop.receipts.length > 0
               ? data?.holds.length
                 ? "LIVE & SAMPLE PICKUPS"
@@ -219,18 +239,27 @@ export default function Workspace({
                 ? "SAMPLE MARKET"
                 : "LIVE MARKET"}
         </small>
-        {tools}
-        <label className="switch">
-          Language
-          <select value={locale} onChange={(e) => language(+e.target.value)}>
-            {languages.map((l, i) => (
-              <option key={l} value={i}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        {exit && <button onClick={exit}>Sign out</button>}
+        <button
+          className="more"
+          aria-expanded={menu}
+          onClick={() => showMenu(!menu)}
+        >
+          Menu ☰
+        </button>
+        <div className="worktools" data-open={menu}>
+          {tools}
+          <label className="switch">
+            Language
+            <select value={locale} onChange={(e) => language(+e.target.value)}>
+              {languages.map((l, i) => (
+                <option key={l} value={i}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          {exit && <button onClick={exit}>Sign out</button>}
+        </div>
       </header>
       <main>
         {issue && (
@@ -266,7 +295,7 @@ export default function Workspace({
                 }}
               />
             )}
-            <nav aria-label="Workspace">
+            <nav aria-label="Workspace" className="tasks" data-open={menu}>
               {tabs
                 .filter(
                   (s) =>
@@ -282,7 +311,7 @@ export default function Workspace({
                       go(s);
                     }}
                   >
-                    {t(s)}
+                    {s === "Walking" && locale === 0 ? "Shopping list" : t(s)}
                     {s === "Pickups" &&
                       data.holds.some((h) =>
                         ["accepted", "held"].includes(h.state),
@@ -290,7 +319,24 @@ export default function Workspace({
                   </button>
                 ))}
             </nav>
-            {me.role === "customer" && current !== "Cart" && shop.bar}
+            {me.role === "customer" &&
+              current === "Market" &&
+              shop.count > 0 &&
+              shop.bar}
+            {me.role === "customer" &&
+              current === "Market" &&
+              data.holds.some((h) =>
+                ["accepted", "held"].includes(h.state),
+              ) && (
+                <button className="return" onClick={() => go("Pickups")}>
+                  View held items →
+                </button>
+              )}
+            {current !== tabs[0] && !["Cart", "Pickups"].includes(current) && (
+              <button className="return" onClick={() => go(tabs[0])}>
+                ← Back home
+              </button>
+            )}
             {me.role === "customer" && current === "Market" && <Guide />}
             {me.role === "customer" &&
               data.notes[0]?.message.startsWith("Nearby") &&
@@ -312,13 +358,10 @@ export default function Workspace({
                   <div hidden={current !== "Market"}>
                     <Market
                       key={home}
+                      save={(name) => act("list", { name })}
                       shop={shop}
                       demo={demo}
-                      intent={
-                        !home && shop.simulated === initialPractice
-                          ? intent
-                          : undefined
-                      }
+                      intent={!home && !initialPractice ? intent : undefined}
                       data={data}
                       frm={frm}
                       pos={pos}
@@ -367,7 +410,14 @@ export default function Workspace({
                       ← Back to market
                     </button>
                   )}
-                  {me.role === "customer" && shop.maps}
+                  {demo &&
+                    me.role === "customer" &&
+                    data.holds.some((h) => h.state === "held") && (
+                      <p className="notice">
+                        Held in this demo. Open Menu → Demo role → Vendor and
+                        choose the same stall in Pickups. Save your code first.
+                      </p>
+                    )}
                   {shop.receipts}
                   {!data.holds.length && !shop.receipts.length && (
                     <p>No reservations yet.</p>
@@ -567,13 +617,19 @@ export default function Workspace({
                         </article>
                       );
                     })}
+                  {me.role === "customer" && shop.maps}
                   {me.role === "customer" && (
-                    <p>
-                      Estimated impact from {pickups.length} pickups ·{" "}
-                      {est.grams} g plastic and {est.kgCO2.toFixed(3)} kg CO₂
-                      avoided. Assumes 35 g and 60% × 4 km × 0.045 kg/km per
-                      pickup.
-                    </p>
+                    <section className="impactCard">
+                      <h2>Estimated impact</h2>
+                      <p>
+                        <b>Rule-based estimate · </b>From{" "}
+                        {pickups.filter((h) => h.batch === h.id).length} pickups
+                        · {est.grams} g plastic and {est.kgCO2.toFixed(3)} kg
+                        CO₂ avoided. Assumes 35 g and 60% × 4 km × 0.045 kg/km
+                        per pickup. These are illustrative assumptions, not
+                        measured savings.
+                      </p>
+                    </section>
                   )}
                 </>
               )}

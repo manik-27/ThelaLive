@@ -14,9 +14,10 @@ export default function Guide({ guest = false }: { guest?: boolean }) {
     } catch {}
   }
   return open ? (
-    <section className="guide">
+    <details className="guide">
+      <summary>How pickup works · quick guide</summary>
       <button onClick={finish}>Skip</button>
-      <h2>How pickup works</h2>
+      <p>Saving to your shopping list never reserves stock.</p>
       <ol>
         <li>Find a nearby vendor on the map or search for produce.</li>
         <li>
@@ -34,7 +35,7 @@ export default function Guide({ guest = false }: { guest?: boolean }) {
       </ol>
       <b>Start with a product below. Sample pickups are practice only.</b>{" "}
       <button onClick={finish}>Got it</button>
-    </section>
+    </details>
   ) : (
     <button className="return" onClick={() => show(true)}>
       How pickup works

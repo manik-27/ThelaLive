@@ -5,7 +5,8 @@ import { Security, RecoveryKit, type Kit } from "./Security";
 import EmailActions, { type LinkData } from "./EmailActions";
 import Install from "./Install";
 import Guide from "./Guide";
-import Browse from "./Browse";
+import { Directory } from "./Market";
+import { ShopNav } from "./ShopNav";
 import type { Listing } from "../market/catalog";
 import Workspace from "./Workspace";
 import Form from "./Form";
@@ -38,7 +39,7 @@ export default function Live() {
   const [home, resetHome] = useState(0);
   const [role, selectRole] = useState("customer"),
     [guest, browse] = useState(false),
-    [live, stock] = useState<Listing[]>([]),
+    [live, stock] = useState<Listing[]>(),
     [offline, fail] = useState(false),
     [practice, choosePractice] = useState<boolean>(),
     [intent, remember] = useState("");
@@ -58,7 +59,7 @@ export default function Live() {
         .catch(() => {
           if (active) {
             fail(true);
-            stock([]);
+            stock(undefined);
           }
         });
     refresh();
@@ -69,8 +70,10 @@ export default function Live() {
     };
   }, [guest]);
   useEffect(() => {
-    if ("serviceWorker" in navigator)
+    if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/market-sw.js").catch(() => {});
+      navigator.serviceWorker.register("/demo/demo-sw.js").catch(() => {});
+    }
   }, []);
   const [link, setLink] = useState<LinkData>();
   const t = (s: string) => translate(s, locale);
@@ -81,6 +84,10 @@ export default function Live() {
       queueMicrotask(() =>
         setLink({ purpose: match[1] as LinkData["purpose"], secret: match[2] }),
       );
+      return;
+    }
+    if (window.location.hash === "#sign-in") {
+      window.scrollTo(0, 0);
       return;
     }
     api()
@@ -160,7 +167,9 @@ export default function Live() {
     selectRole("customer");
     mode(false);
     remember(product);
-    window.scrollTo(0, 0);
+    requestAnimationFrame(() =>
+      document.getElementById("sign-in")?.scrollIntoView(),
+    );
   }
   return (
     <div className="entry">
@@ -168,6 +177,9 @@ export default function Live() {
         <button
           className="brandHome"
           onClick={() => {
+            if (window.location.hash === "#sign-in")
+              window.history.replaceState(null, "", "/");
+            browse(false);
             mode(false);
             resetHome((n) => n + 1);
             window.scrollTo(0, 0);
@@ -196,9 +208,29 @@ export default function Live() {
       </header>
       {guest ? (
         <main>
-          <h1>Neighbourhood market</h1>
+          <button className="return" onClick={() => browse(false)}>
+            ← Home
+          </button>
+          <h1>Live Marketplace</h1>
+          <ShopNav
+            guest
+            active="Home"
+            open={(key) => {
+              if (key === "Home") resetHome((n) => n + 1);
+              else if (key !== "Search") enter();
+            }}
+          />
           <Guide guest />
-          <Browse key={home} live={live} unavailable={offline} signIn={enter} />
+          {offline && (
+            <p role="status">
+              Live catalog unavailable. Try the offline walkthrough.
+            </p>
+          )}
+          {live ? (
+            <Directory key={home} rows={live} signIn={enter} />
+          ) : (
+            !offline && <p role="status">Loading live stock…</p>
+          )}
         </main>
       ) : (
         <main className="welcome">
@@ -211,6 +243,21 @@ export default function Live() {
               Find nearby carts, reserve produce for 10–30 minutes and pay at
               pickup.
             </p>
+            <div className="doors">
+              <button
+                onClick={() => {
+                  browse(true);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Live Marketplace <span>→</span>
+                <small>Real vendors · Continue as guest</small>
+              </button>
+              <a href="/demo/index.html">
+                Explore Demo <span>→</span>
+                <small>Simulated market · Try all three roles</small>
+              </a>
+            </div>
             <div
               className="cartArt"
               style={{ backgroundImage: "url(/thela.webp)" }}
@@ -218,8 +265,11 @@ export default function Live() {
               aria-label="Illustration of a vegetable cart on a sunny Bengaluru street"
             />
           </section>
-          <section className="access">
+          <section className="access" id="sign-in">
             <h2>{t(register ? "Create account" : "Sign in")}</h2>
+            <a className="demoShortcut" href="/demo/index.html">
+              Explore Demo → <small>Simulated · No sign-in or GPS</small>
+            </a>
             <div className="roles">
               {["customer", "vendor", "admin"].map((r) => (
                 <button
@@ -296,23 +346,7 @@ export default function Live() {
                 <button onClick={() => setReset(true)}>Recover account</button>
               )}
             </div>
-            <button
-              className="guest"
-              onClick={() => {
-                browse(true);
-                window.scrollTo(0, 0);
-              }}
-            >
-              Continue as guest →
-            </button>
-            <small>Browse the customer market without signing in.</small>
           </section>
-          <footer>
-            Prefer a guided test?{" "}
-            <a href="https://manik-27.github.io/ThelaLive/">
-              Try all three roles in the independent demo ↗
-            </a>
-          </footer>
         </main>
       )}
     </div>

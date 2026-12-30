@@ -1,5 +1,36 @@
 # Local test report
 
+## Pattanagere map preview on preview/vendor-first
+
+Local verification only. The previous build remains available on backup/street-57cab93.
+
+- Build and type check passed. Lint returned zero errors and one existing image optimization advisory.
+- 31 tests passed with npm test, including an edge-by-edge comparison of all six routes against the bundled OSM street network and checks of every second in a cart cycle.
+- 21 Chrome journeys passed in the final run. A prior run exposed an unavailable second area in the demo planning selector. The updated fixture uses Pattanagere Main Road, including the cold-start planning test.
+- Standalone display emulation at 360 and 390 CSS pixels opened /#sign-in, tapped Explore Demo, reloaded offline, dragged the map, zoomed, selected Fatima Fruits, inspected inventory and returned to sign-in. No live API or external requests or geolocation attempts were observed in these journeys.
+- The separate static /ThelaLive/ origin passed a Chrome touch-emulation check. After an offline refresh, a two-contact pinch zoomed the map. Selecting Selvi Vegetables produced eight route positions. View stock brought inventory into the viewport. No HTTP requests outside the demo directory were observed. The selected route is illustrative and has not been walked in person.
+- [360 px](docs/preview/map360.png), [390 px route](docs/preview/route390.png), [desktop](docs/preview/map1280.png) and [direct sign-in](docs/preview/signin360.png). Visible labels include Pattanagere Main Road, Global Village Road and Global Academy for Learning at applicable zoom levels. Label placement varies with viewport and marker overlap.
+
+No public rollout, native installation, physical Android GPS, production orders or live email delivery checks were performed in this map revision. The PostgreSQL and load results below belong to the previous preview.
+
+## Earlier vendor-first preview on preview/vendor-first
+
+Local only. Earlier release records below remain historical.
+
+| Check | Observed result |
+| --- | --- |
+| Build, independent demo build and typecheck | Passed |
+| Lint | 0 errors, 2 warnings for standalone home navigation and an image preview |
+| Unit and integration | 30 passed with npm test, 13 passed with test:postgres |
+| Bounded local load | 240/240 catalog reads at parallelism 12, p95 9.40 ms. Last unit at parallelism 16 had one hold and 31 expected conflicts, p95 91.09 ms. Zero unexpected errors. No production capacity inference |
+| Chrome | 19/19 passed. Includes guest search through login, blocked tiles, sales and pickup, account security, isolated simulated checkout, movement and offline reload |
+| Local static /ThelaLive/ | Direct entry, then offline reload with six vendor pins and a simulated customer. Compared tomatoes, created two cart groups and observed zero HTTP requests outside the static path |
+| Layout | Chrome homepage, simulated market and cart at 320, 360, 390, 412 and 1280 CSS pixels. Document width matched each viewport. [Screenshots](docs/preview/) |
+
+The local live-mode preview used a fresh database. Mail checks used test links locally. No external delivery, production changes, physical handset GPS, native install, Android rendering or public deployment was tested for this preview. The supplied APK matched SHA-256 4eed95f7b782fa5e8c9652cbe83eaa10b78f0ff5bb634ce08540030d9d363a24. Static inspection informed four sample stall names. No APK modification or imported executable code.
+
+## Earlier baseline
+
 Run from the repository root using Node 26.15.0 and npm 11.21.3. Chrome must be installed for the Playwright configuration. Browser tests create a fresh temporary on-disk PostgreSQL directory, a generated test-only administrator password, and a server on 127.0.0.1:3198.
 
 | Check | Observed result |

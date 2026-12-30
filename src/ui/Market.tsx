@@ -1,242 +1,374 @@
-import { Compare } from "./ShoppingTools";
-import type { Shop } from "./Cart";
-import Browse from "./Browse";
-import type { Snapshot, Product } from "../market/model";
-import Radar from "./Radar";
+import { sampleStart } from "../../demo/movement";
 import { useState } from "react";
-import { dayIST, distance, sunset, type Point } from "../market/rules";
-import { number, field, type Actions } from "./fields";
-export default function Market({
-  data,
-  shop,
-  demo,
-  intent,
-  frm,
-  pos,
-  location,
-  t,
-  price,
-}: { shop: Shop; data: Snapshot; demo?: boolean; intent?: string } & Pick<
-  Actions,
-  "frm"
-> & {
-    pos?: Point;
-    location: () => void;
-    t: (s: string) => string;
-    price: (p: Product) => number;
-  }) {
-  const [search, query] = useState(intent || ""),
-    [filter, setFilter] = useState("All");
-  const [stall, focus] = useState("");
-  const change = shop.switchTo;
-  const empty = !data.products.some(
-    (p) => p.stock > 0 && p.fresh_until >= dayIST(data.now),
-  );
-  if (shop.simulated)
-    return (
-      <Browse
-        initial={intent}
-        shop={shop}
-        standalone={demo}
-        live={[]}
-        close={() => change(false)}
-      />
+import type { Listing } from "../market/catalog";
+import type { Snapshot, Product } from "../market/model";
+import { dayIST, pickupWindow, type Point } from "../market/rules";
+import type { Shop } from "./Cart";
+import { Compare } from "./ShoppingTools";
+import { field, number, type Actions } from "./fields";
+import { sample } from "./sample";
+import Radar from "./Radar";
+
+const start = sampleStart;
+type Signed = {
+  save: (name: string) => void;
+  data: Snapshot;
+  shop: Shop;
+  frm: Actions["frm"];
+  price: (p: Product) => number;
+  t: (s: string) => string;
+  location: () => void;
+  pos?: Point;
+  demo?: boolean;
+  intent?: string;
+};
+export default function Market(props: Signed) {
+  const { data, price } = props;
+  const rows = data.products.flatMap((p) => {
+    const v = data.vendors.find(
+      (v) => v.id === p.vendor && v.online && v.status === "approved",
     );
-  return (
-    <>
-      <div className="marketTop">
-        <b>
-          {demo
-            ? "Pattanagere · Simulated pickup"
-            : pos
-              ? "Nearest vendors first"
-              : "Local pickup"}
-        </b>
-        {demo && (
-          <button onClick={() => change(true)}>Explore sample market</button>
-        )}
-        {!demo && (
-          <>
-            <button onClick={() => change(true)}>Explore sample market</button>
-            {empty && <p>No live stock listed yet.</p>}
-            {!data.me.email_verified && (
-              <p>
-                Verify your email under Profile to reserve or request visits.
-              </p>
-            )}
-          </>
-        )}
-      </div>
-      <div className="controls shopperSearch">
-        <label>
-          {t("Search")}
-          <input
-            type="search"
-            placeholder="Product, vendor or category"
-            value={search}
-            onChange={(e) => query(e.target.value)}
+    if (!v) return [];
+    return [
+      {
+        ...p,
+        key: v.id,
+        stall: v.name,
+        category: v.category,
+        area: v.area,
+        lat: v.lat,
+        lng: v.lng,
+        ping: Number(v.ping),
+        state:
+          v.kind === "shop"
+            ? "Shop"
+            : data.now - Number(v.ping) > 120000
+              ? "Last known"
+              : "Cart",
+        fresh: p.fresh_until,
+        stock: p.fresh_until >= dayIST(data.now) ? p.stock : 0,
+        discount: price(p) < p.price ? p.discount : 0,
+      },
+    ];
+  });
+  return <Directory rows={rows} signed={props} />;
+}
+const net = (p: Listing) => Math.round((p.price * (100 - p.discount)) / 100);
+export function Directory({
+  rows,
+  signed,
+  signIn,
+}: {
+  rows: Listing[];
+  signed?: Signed;
+  signIn?: (name: string) => void;
+}) {
+  const demo = !!signed?.demo;
+  const [search, query] = useState(signed?.intent || ""),
+    [items, byItem] = useState(!!signed?.intent),
+    [stall, choose] = useState(""),
+    [deals, filter] = useState(false),
+    [point, set] = useState<Point>(),
+    [hint, message] = useState("");
+  const origin = demo ? start : signed?.pos || point;
+  const all = [...new Map(rows.map((r) => [r.key, r])).values()];
+  const selected = all.find((v) => v.key === stall);
+  const match = (p: Listing) =>
+    (!deals || p.discount > 0) &&
+    [p.name, p.stall, p.category, p.area]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
+  const visible = selected
+    ? rows.filter((p) => p.key === stall)
+    : rows.filter(match);
+  const sellers = all.filter((v) => visible.some((p) => p.key === v.key));
+  function walk(v: Listing) {
+    const w = pickupWindow(
+      origin,
+      v.state === "Last known" || v.lat == null || v.lng == null
+        ? undefined
+        : { lat: v.lat, lng: v.lng },
+    );
+    return w.eta
+      ? "≈ " + w.metres + " m · " + w.eta + " min walk"
+      : v.state === "Last known"
+        ? "Stale location"
+        : "Distance unavailable";
+  }
+  function locate() {
+    if (signed) return signed.location();
+    if (!navigator.geolocation) return message("Location unavailable");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (coords.accuracy > 200) {
+          message("Location too imprecise. Browse without distances.");
+          set(undefined);
+          return;
+        }
+        set({
+          lat: +coords.latitude.toFixed(3),
+          lng: +coords.longitude.toFixed(3),
+        });
+        message("Approximate estimates from this position.");
+      },
+      () => {
+        set(undefined);
+        message("Location unavailable. You can still browse.");
+      },
+      { timeout: 8000 },
+    );
+  }
+  function open(key: string, pin = false) {
+    choose(key);
+    if (
+      demo &&
+      pin &&
+      key &&
+      document.querySelector(".directory details[open] .street")
+    ) {
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".directory details[open]")
+          ?.scrollIntoView({ block: "start" }),
+      );
+      return;
+    }
+    requestAnimationFrame(() =>
+      document.querySelector(".results")?.scrollIntoView({ block: "start" }),
+    );
+  }
+  const art = (p: Listing) =>
+    demo
+      ? sample
+          .find((s) => s.name === p.name)
+          ?.picture?.replace("/produce/", "./produce/")
+      : p.picture;
+  function card(p: Listing) {
+    const product = signed?.data.products.find((x) => x.id === p.id);
+    return (
+      <article key={p.id} className="goods">
+        {art(p) && (
+          <div
+            className="fruit"
+            role="img"
+            aria-label={p.name + (demo ? " illustration" : " vendor photo")}
+            style={{ backgroundImage: "url(" + art(p) + ")" }}
           />
-        </label>
-        <label>
-          Show
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            {["All", "cart", "shop", "Sunset Deals"].map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-        </label>
-        <button onClick={() => location()}>Find nearby vendors</button>
-      </div>
-      <div className="chips">
-        {["All", "cart", "shop", "Sunset Deals"].map((f) => (
+        )}
+        <div>
+          <small>{p.category}</small>
+          <h3>{p.name}</h3>
+          <b>
+            ₹{net(p)} / {p.unit}
+          </b>{" "}
+          {p.discount > 0 && <del>₹{p.price}</del>}
+          <p>
+            {p.stock ? p.stock + " available" : "Out of stock"} · {p.unit}
+          </p>
+          {!selected && (
+            <>
+              <button className="return" onClick={() => open(p.key!)}>
+                {p.stall} →
+              </button>
+              <p>{walk(p)} · Visit fee by quote</p>
+            </>
+          )}
+          {p.fresh && <small>Vendor-listed freshness through {p.fresh}</small>}
+          {product?.lot_time && (
+            <p>
+              Vendor-provided lot photo ·{" "}
+              {new Date(product.lot_time).toLocaleString()}. Inspect at handoff.
+            </p>
+          )}
+        </div>
+        {signed
+          ? signed.shop.controls(p.id)
+          : p.stock > 0 && (
+              <button onClick={() => signIn?.(p.name)}>
+                Sign in to reserve
+              </button>
+            )}
+        {signed && (
           <button
-            key={f}
-            aria-pressed={filter === f}
-            onClick={() => setFilter(f)}
+            className="return save"
+            disabled={signed.data.items.some((i) => i.name === p.name)}
+            onClick={() => signed.save(p.name)}
           >
-            {f === "cart" ? "Carts" : f === "shop" ? "Shops" : f}
+            {signed.data.items.some((i) => i.name === p.name)
+              ? "Saved to shopping list ✓"
+              : "Save to shopping list"}
+          </button>
+        )}
+        {signed && product && (
+          <Compare
+            data={signed.data}
+            p={product}
+            pos={origin}
+            price={signed.price}
+            add={signed.shop.edit}
+            demo={demo}
+          />
+        )}
+      </article>
+    );
+  }
+  return (
+    <section className="directory">
+      <div className="paths">
+        {["Shop by Vendor", "Shop by Item"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={items === !!i}
+            onClick={() => {
+              byItem(!!i);
+              choose("");
+              query("");
+              filter(false);
+            }}
+          >
+            {name}
           </button>
         ))}
       </div>
-      <Radar data={data} />
-      {stall && (
-        <button className="return" onClick={() => focus("")}>
-          ← Back to results
+      <p className="flowHint">
+        {items
+          ? "Compare sellers before adding. Each vendor means a separate pickup."
+          : "Choose a stall to see its full inventory. One vendor, one pickup code."}
+      </p>
+      <div className="find">
+        <input
+          type="search"
+          aria-label="Search market"
+          placeholder="Product, vendor or category"
+          value={search}
+          onChange={(e) => {
+            query(e.target.value);
+            choose("");
+          }}
+        />
+        <button
+          aria-pressed={deals}
+          onClick={() => {
+            filter(!deals);
+            choose("");
+          }}
+        >
+          Sunset Deals
         </button>
-      )}
-      <div className="grid">
-        {data.vendors
-          .filter((v) => !stall || v.id === stall)
-          .filter(
-            (v) =>
-              filter === "All" ||
-              filter === "Sunset Deals" ||
-              v.kind === filter,
-          )
-          .sort((a, b) =>
-            pos && a.lat != null && b.lat != null
-              ? distance(pos, { lat: a.lat, lng: a.lng! }) -
-                distance(pos, { lat: b.lat, lng: b.lng! })
-              : 0,
-          )
-          .map((v) => {
-            const goods = data.products.filter(
-              (p) =>
-                p.vendor === v.id &&
-                [p.name, v.name, v.category, v.area]
-                  .join(" ")
-                  .toLowerCase()
-                  .includes(search.toLowerCase()) &&
-                (filter !== "Sunset Deals" || price(p) < p.price),
-            );
-            if (!goods.length) return null;
-            return (
-              <section className="panel" key={v.id} data-stall={v.kind}>
-                <p className="market-label">
-                  {v.kind} · {v.category}
-                </p>
-                <h2>
-                  {stall ? (
-                    v.name
-                  ) : (
-                    <button className="stallTitle" onClick={() => focus(v.id)}>
-                      {v.name} →
-                    </button>
-                  )}
-                </h2>
-                <p>
-                  {v.area} ·{" "}
-                  {v.rating
-                    ? Number(v.rating).toFixed(1) + " ★"
-                    : "Awaiting ratings"}
-                </p>
-                <p className="quiet">
-                  {v.ping && data.now - Number(v.ping) > 120000
-                    ? "Stale location"
-                    : "Last shared"}{" "}
-                  ·{" "}
-                  {v.ping
-                    ? new Date(Number(v.ping)).toLocaleTimeString()
-                    : "unknown"}{" "}
-                  {pos &&
-                    v.lat != null &&
-                    " · " +
-                      Math.round(distance(pos, { lat: v.lat, lng: v.lng! })) +
-                      " m straight-line"}
-                </p>
-                {goods.map((p) => (
-                  <article key={p.id}>
-                    {demo &&
-                      !p.picture &&
-                      ["Tomatoes", "Coriander"].includes(p.name) && (
-                        <div
-                          className="produceThumb"
-                          role="img"
-                          aria-label={p.name + " illustration"}
-                          style={{
-                            backgroundImage:
-                              "url(./produce/" +
-                              (p.name === "Tomatoes" ? 0 : 11) +
-                              ".webp)",
-                          }}
-                        />
-                      )}
-                    {p.picture && (
-                      <img className="picture" src={p.picture} alt={p.name} />
-                    )}
-                    <h3>{p.name}</h3>
-                    <p>
-                      <b className="price">₹{price(p)}</b> / {p.unit}{" "}
-                      {price(p) < p.price && <del>₹{p.price}</del>}
-                    </p>
-                    <p>
-                      Vendor-listed · {p.stock} available · Fresh until{" "}
-                      {String(p.fresh_until).slice(0, 10)}
-                    </p>
-                    {p.lot_time && (
-                      <p>
-                        Vendor-provided lot photo ·{" "}
-                        {new Date(p.lot_time).toLocaleString()}. Inspect at
-                        handoff. Freshness is unverified.
-                      </p>
-                    )}
-                    {shop.controls(p.id)}
-                    <Compare
-                      data={data}
-                      p={p}
-                      pos={pos}
-                      price={price}
-                      add={shop.edit}
-                      demo={demo}
-                    />
-                  </article>
-                ))}
-                <details>
-                  <summary>{t("Request visit")}</summary>
-                  {frm(
-                    "request",
-                    "Request visit",
-                    [
-                      field("meeting", "Public meeting point"),
-                      number("metres", "Additional metres", 100),
-                      number("minutes", "Additional minutes", 2),
-                    ],
-                    { vendor: v.id },
-                  )}
-                  <small>
-                    Incentive in ₹ = {data.settings.base} +{" "}
-                    {data.settings.per_km}/km + {data.settings.per_min}/min.
-                    Paid separately at pickup.
-                  </small>
-                </details>
-              </section>
-            );
-          })}
+        {!demo && <button onClick={locate}>Find nearby vendors</button>}
       </div>
-      {!data.products.length && <p>No available stock from online vendors.</p>}
-      {filter === "Sunset Deals" && !sunset(data.now) && (
-        <p>Deals open 19:30–21:30 IST.</p>
+      {hint && <p role="status">{hint}</p>}
+      {signed && !demo && !signed.data.me.email_verified && (
+        <p>Verify your email under Profile to reserve or request visits.</p>
       )}
-    </>
+      {!rows.length ? (
+        <div className="quietMarket">
+          <h2>No live stock listed yet</h2>
+          <p>
+            Approved stalls appear here when they go online with available
+            stock.
+          </p>
+          <a className="link" href="/demo/index.html">
+            Explore Demo · simulated
+          </a>
+        </div>
+      ) : (
+        <>
+          <Radar
+            key={String(items || !!search)}
+            expanded={!!demo && !items && !search}
+            vendors={all}
+            origin={origin}
+            demo={demo}
+            selected={stall}
+            choose={(key) => open(key, true)}
+            inventory
+          />
+          <div className="results">
+            {selected ? (
+              <>
+                <button className="return" onClick={() => choose("")}>
+                  ← Back to results
+                </button>
+                <h2>{selected.stall}</h2>
+                <p>
+                  {selected.area} · {walk(selected)} · {selected.state}{" "}
+                  {selected.ping
+                    ? new Date(Number(selected.ping)).toLocaleTimeString()
+                    : ""}
+                </p>
+                <div className="goodsGrid">{visible.map(card)}</div>
+                {signed && (
+                  <details>
+                    <summary>{signed.t("Request visit")}</summary>
+                    {signed.frm(
+                      "request",
+                      "Request visit",
+                      [
+                        field("meeting", "Public meeting point"),
+                        number("metres", "Additional metres", 100),
+                        number("minutes", "Additional minutes", 2),
+                      ],
+                      { vendor: stall },
+                    )}
+                    <small>
+                      Separate visit request. For held items, request a visit in
+                      Cart.
+                    </small>
+                  </details>
+                )}
+              </>
+            ) : items ? (
+              <div className="goodsGrid">
+                {visible
+                  .slice()
+                  .sort(
+                    (a, b) => a.name.localeCompare(b.name) || net(a) - net(b),
+                  )
+                  .map(card)}
+              </div>
+            ) : (
+              <div className="stalls">
+                {sellers.map((v) => {
+                  const goods = rows.filter((p) => p.key === v.key);
+                  return (
+                    <button
+                      className="stallCard"
+                      key={v.key}
+                      onClick={() => open(v.key!)}
+                    >
+                      <span className="trays">
+                        {goods
+                          .filter(art)
+                          .slice(0, 3)
+                          .map((p) => (
+                            <span
+                              key={p.id}
+                              style={{ backgroundImage: "url(" + art(p) + ")" }}
+                            />
+                          ))}
+                      </span>
+                      <small>
+                        {v.state} · {v.area}
+                      </small>
+                      <strong>{v.stall} →</strong>
+                      <span>{goods.map((p) => p.name).join(" · ")}</span>
+                      <small>
+                        {goods.filter((p) => p.stock).length} in stock ·{" "}
+                        {walk(v)}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {!visible.length && (
+              <p>No matches. Try another search or turn off the deal filter.</p>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
